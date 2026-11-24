@@ -72,6 +72,27 @@ registerCases('graph', [
     },
   },
   {
+    name: 'failed rerun keeps tracker in sync',
+    async run() {
+      const t = await setup('funksjon');
+      try {
+        const fill = (fn) => { t.set('fn', fn); t.set('a', '0'); t.set('b', '24'); t.set('x', '5'); t.set('k', '80'); };
+        fill(F);
+        if (!(await t.form.run())) throw new Error('first run failed');
+        fill('2x^');
+        if (await t.form.run()) throw new Error('bad input was accepted');
+        fill(F);
+        if (!(await t.form.run())) throw new Error('third run failed');
+        if (ggb.exists('P_1') || ggb.exists('L_1')) throw new Error('duplicate P_1/L_1 created');
+        if (!ggb.exists('P') || !ggb.exists('L')) throw new Error('P or L missing');
+        const lines = ggb.getApplet().getAllObjectNames('line');
+        if (lines.length !== 1) throw new Error('expected one line, got ' + lines.length);
+        const pts = ggb.getApplet().getAllObjectNames('point');
+        if (pts.length !== 3) throw new Error('expected P plus 2 intersections, got ' + pts.length);
+      } finally { t.done(); }
+    },
+  },
+  {
     name: 'bad input leaves construction unchanged',
     async run() {
       const t = await setup('funksjon');

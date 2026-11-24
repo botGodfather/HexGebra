@@ -1,6 +1,7 @@
 // Shared sidebar widgets.
 import * as ggb from './ggb.js';
 import { getDecimals } from './settings.js';
+import * as runTracker from './runTracker.js';
 import { parseNumber } from '../lib/format.js';
 
 function h(tag, props = {}, ...kids) {
@@ -109,6 +110,7 @@ export async function safeRun(errLine, fn) {
   errLine.clear();
   let snapshot = null;
   try { snapshot = ggb.getBase64(); } catch { /* applet not ready: fn will fail below */ }
+  const tracked = runTracker.snapshot();
   const before = ggb.cmdFailureCount();
   let ok = true;
   try {
@@ -119,6 +121,7 @@ export async function safeRun(errLine, fn) {
     ok = false;
   }
   if (!ok) {
+    runTracker.restore(tracked);
     if (snapshot) {
       try {
         await ggb.setBase64(snapshot);

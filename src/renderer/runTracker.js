@@ -22,4 +22,14 @@ export function record(formId, list) {
 export function ownedFunction(formId) { return owned.get(formId) || null; }
 export function setOwnedFunction(formId, name) { owned.set(formId, name); }
 
+// Copy of the tracker state, so a failed run can put it back together with the GeoGebra snapshot.
+export function snapshot() {
+  return { labels: new Map([...labels].map(([k, v]) => [k, v.slice()])), owned: new Map(owned) };
+}
+export function restore(s) {
+  labels.clear(); owned.clear();
+  for (const [k, v] of s.labels) labels.set(k, v.slice());
+  for (const [k, v] of s.owned) owned.set(k, v);
+}
+
 export function reset() { labels.clear(); owned.clear(); }
