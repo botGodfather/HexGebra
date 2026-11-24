@@ -7,6 +7,7 @@ import { getQuestions } from './tasks.js';
 import { createFunctionSection } from './functionSection.js';
 
 export const RUN_LABEL = 'Gjør det i GeoGebra';
+export const SOMETHING_WRONG = 'Noe gikk galt. Prøv igjen.';
 export const NOTHING_DONE = 'Ingenting ble endret i GeoGebra. Sjekk feltene og prøv igjen.';
 
 export function createPanel(host, { prefix = 'hx', selected } = {}) {
@@ -15,6 +16,9 @@ export function createPanel(host, { prefix = 'hx', selected } = {}) {
   const sentences = sentenceBox();
   const runBtn = h('button', { type: 'button', className: 'run-btn primary', textContent: RUN_LABEL });
   runBtn.dataset.action = 'run';
+  // Buttons that start GeoGebra work: "Gjør det i GeoGebra" and the ones questions add (env.lock).
+  // Only one such job runs at a time; all of them are disabled while it runs.
+  const locked = [runBtn];
 
   const questions = getQuestions();
   const cards = h('div', { className: 'cards', role: 'radiogroup' });
@@ -57,6 +61,10 @@ export function createPanel(host, { prefix = 'hx', selected } = {}) {
         if (panel.selected === q.id) sentences.show(s);
       },
       clearSentence() { results.delete(q.id); if (panel.selected === q.id) sentences.clear(); },
+      // Runs job like "Gjør det i GeoGebra" does (one job at a time, errors caught); btn is disabled
+      // while any job runs. Returns the job's promise (false if another job was running).
+      exclusive(job) { return panel.running ? Promise.resolve(false) : exclusive(job); },
+      lock(btn) { locked.push(btn); btn.disabled = panel.running; },
     };
     instances.set(q.id, q.create(body, env));
     cards.append(card);
@@ -111,31 +119,41 @@ export function createPanel(host, { prefix = 'hx', selected } = {}) {
     if (s) sentences.show(s); else sentences.clear();
   }
 
+  function setBusy(on) {
+    panel.running = on;
+    for (const b of locked) b.disabled = on;
+  }
+
+  // Runs job() as the one job of the panel: a click while another job runs returns that job's promise.
+  // A throw shows "Noe gikk galt. Prøv igjen." Resolves to job()'s result as a boolean.
+  function exclusive(job) {
+    if (panel.running) return panel.lastRun;
+    setBusy(true);
+    panel.lastRun = (async () => {
+      try {
+        err.clear();
+        return !!(await job());
+      } catch (e) {
+        console.error(e);
+        err.show(SOMETHING_WRONG);
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    })();
+    return panel.lastRun;
+  }
+
   // Runs the selected question. A second click while a run is going returns the same run.
   function run() {
     if (panel.running) return panel.lastRun;
     const id = panel.selected;
     const inst = instances.get(id);
-    panel.running = true;
-    runBtn.disabled = true;
+    let mode = null;
+    try { mode = ggb.getMode(); } catch { /* applet not ready */ }
+    const job = exclusive(() => inst.run());
     panel.lastRun = (async () => {
-      let ok = false;
-      let mode = null;
-      try { mode = ggb.getMode(); } catch { /* applet not ready */ }
-      // GeoGebra's regression window (question 8, "Vis regresjonsvinduet") covers the graphics view.
-      // Any other question draws there, so it is closed first (the spreadsheet stays).
-      try { if (id !== 'regresjon' && ggb.dataAnalysisState().open) ggb.setPerspective('AGS'); } catch { /* applet not ready */ }
-      try {
-        err.clear();
-        ok = !!(await inst.run());
-      } catch (e) {
-        console.error(e);
-        err.show('Noe gikk galt. Prøv igjen.');
-        ok = false;
-      } finally {
-        panel.running = false;
-        runBtn.disabled = false;
-      }
+      const ok = await job;
       // Never silent: a run that did nothing always says so.
       if (!ok && err.el.hidden) err.show(NOTHING_DONE);
       // A run that changed the tool (e.g. the perspective switch for regression) ends in Flytt.

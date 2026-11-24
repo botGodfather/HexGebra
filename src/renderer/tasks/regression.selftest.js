@@ -446,5 +446,48 @@ registerCases('regression', [
       }
     },
   },
+  {
+    name: 'regression window: 15 and 40 rows, one job at a time, stale answer dropped (round 3 review)',
+    async run() {
+      const t = await setup();
+      const q = t.t.question('regresjon');
+      const winBtn = t.host.querySelector('[data-action="regression-window"]');
+      const runBtn = t.host.querySelector('[data-action="run"]');
+      const rows = (n) => Array.from({ length: n }, (_, i) => [i + 1, 2 * (i + 1) + 1 + (i % 3) * 0.1]);
+      try {
+        t.form.setModel('lineær');
+        t.form.setRows(rows(15));
+        if (!(await t.form.run())) throw new Error('run failed: ' + errorText(t.host));
+        if (!sentence(t.host)) throw new Error('no sentence');
+        // While the window job runs, both buttons are disabled and "Gjør det i GeoGebra" waits.
+        winBtn.click();
+        const job = q.lastShow;
+        if (!winBtn.disabled || !runBtn.disabled) throw new Error('buttons not disabled during the job');
+        runBtn.click();
+        if (!(await job)) throw new Error('15 rows failed: ' + errorText(t.host));
+        if (winBtn.disabled || runBtn.disabled) throw new Error('buttons still disabled');
+        let s = ggb.dataAnalysisState();
+        if (s.ranges.join(',') !== 'A1:A15,B1:B15' || s.regression !== 'LINEAR') throw new Error('15 rows: ' + JSON.stringify(s));
+        // The cells were rewritten: the answer from "Gjør det i GeoGebra" is not shown again.
+        if (sentence(t.host)) throw new Error('stale sentence shown: ' + sentence(t.host));
+        t.t.pick('tegn');
+        t.t.pick('regresjon');
+        if (sentence(t.host)) throw new Error('stale sentence remembered: ' + sentence(t.host));
+        // More rows than the spreadsheet shows: scrolled into view while dragging.
+        t.form.setRows(rows(40));
+        if (!(await t.form.showWindow())) throw new Error('40 rows failed: ' + errorText(t.host));
+        s = ggb.dataAnalysisState();
+        if (s.ranges.join(',') !== 'A1:A40,B1:B40') throw new Error('40 rows: ' + JSON.stringify(s));
+        // The grid is measured on the spreadsheet canvas (it is visible again after the next run).
+        ggb.setPerspective('AGS');
+        await new Promise((r) => setTimeout(r, 200));
+        const g = ggb.measureSheet(document.querySelector('#ggb canvas.spreadsheetWidget'));
+        if (!g || g.col < 20 || g.row < 10) throw new Error('grid not measured: ' + JSON.stringify(g));
+      } finally {
+        try { ggb.setPerspective('AG'); } catch { /* ignore */ }
+        t.done();
+      }
+    },
+  },
 ]);
 

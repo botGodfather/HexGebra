@@ -52,7 +52,8 @@ export async function mountPanel({ fresh = true } = {}) {
     texts: () => [...host.querySelectorAll('.panel > .sentences .sentence p')].map((p) => p.textContent),
     error: () => host.querySelector('.panel .error-line').textContent,
     errorShown: () => !host.querySelector('.panel .error-line').hidden,
-    done: () => host.remove(),
+    // Focusing a field in the detached host may scroll the page itself: put it back.
+    done: () => { host.remove(); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; },
   };
   return t;
 }

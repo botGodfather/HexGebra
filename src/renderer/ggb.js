@@ -134,15 +134,37 @@ function watchContainer(el) {
 let cmdFailures = 0;
 // Number of cmd() calls so far that GeoGebra rejected (used by ui.safeRun).
 export function cmdFailureCount() { return cmdFailures; }
+
+// Runs fn with GeoGebra's own error boxes ("Det du satte inn ble ikke akseptert") switched off, so a
+// command HexGebra sends and GeoGebra refuses leaves no modal box over the graph (HexGebra shows its
+// own message instead). The setting is app-wide, so it is switched on again at once: the student's
+// own typing in GeoGebra's input bar still gets GeoGebra's normal feedback.
+export function quiet(fn) {
+  const a = getApplet();
+  a.setErrorDialogsActive(false);
+  try { return fn(a); } finally { a.setErrorDialogsActive(true); }
+}
+
+// evalCommand without GeoGebra's error box and without counting a refusal (for trial commands).
+export function tryCmd(command) {
+  try { return quiet((a) => !!a.evalCommand(command)); } catch { return false; }
+}
+// evalCommandGetLabels without GeoGebra's error box and without counting a refusal: [] if refused.
+export function tryCmdLabels(command) {
+  let r = null;
+  try { r = quiet((a) => a.evalCommandGetLabels(command)); } catch { r = null; }
+  return r === null || r === undefined ? [] : String(r).split(',').map((s) => s.trim()).filter(Boolean);
+}
+
 export function cmd(command) {
-  const ok = !!getApplet().evalCommand(command);
+  const ok = !!quiet((a) => a.evalCommand(command));
   if (!ok) cmdFailures++;
   return ok;
 }
 // Labels created by command. GeoGebra returns null when it rejects the command (counted as a
 // failure, like cmd()), and a label of an undefined point when e.g. Intersect finds nothing.
 export function cmdLabels(command) {
-  const r = getApplet().evalCommandGetLabels(command);
+  const r = quiet((a) => a.evalCommandGetLabels(command));
   if (r === null || r === undefined) { cmdFailures++; return []; }
   return String(r).split(',').map((s) => s.trim()).filter(Boolean);
 }
@@ -155,7 +177,7 @@ const NUM_TMP = 'hexgebraTall';
 export function evalNumber(expr) {
   const a = getApplet();
   try {
-    if (!a.evalCommand(`${NUM_TMP}=${expr}`)) return NaN;
+    if (!tryCmd(`${NUM_TMP}=${expr}`)) return NaN;
     if (a.getObjectType(NUM_TMP) !== 'numeric' || !a.isDefined(NUM_TMP)) return NaN;
     const v = a.getValue(NUM_TMP);
     return typeof v === 'number' && Number.isFinite(v) ? v : NaN;
@@ -225,42 +247,124 @@ export function dataAnalysisState() {
   };
 }
 
-function sheetDrag(overlay, from, to) {
-  const send = ([x, y], type, buttons) => {
-    // The topmost element of the spreadsheet at the point (a GeoGebra message box left open may lie
-    // above it; the student closes that one, it does not stop the selection).
-    const target = document.elementsFromPoint(x, y).find((e) => overlay.contains(e));
-    if (!target) throw new Error(`spreadsheet cell not reachable at ${Math.round(x)}, ${Math.round(y)}`);
-    const o = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons, pointerId: 1, pointerType: 'mouse', isPrimary: true };
-    target.dispatchEvent(new PointerEvent(`pointer${type}`, o));
-    target.dispatchEvent(new MouseEvent(`mouse${type}`, o));
-  };
-  send(from, 'down', 1);
-  send(to, 'move', 1);
-  send(to, 'up', 0);
+// The spreadsheet's grid measured on its canvas: { rowHeader, col, head, row } in CSS px, or null.
+// Grid lines are 1 px features (differing from both neighbours) at the same place in at least 70 % of
+// samples taken across the other direction; cell text never lines up like that.
+export function measureSheet(canvas) {
+  if (!canvas || !canvas.width || !canvas.height) return null;
+  const w = canvas.width;
+  const hgt = canvas.height;
+  const scale = w / canvas.getBoundingClientRect().width;
+  if (!Number.isFinite(scale) || scale <= 0) return null;
+  let data;
+  try {
+    // Read once from a copy, so GeoGebra's own canvas context is never read back.
+    const copy = document.createElement('canvas');
+    copy.width = w;
+    copy.height = hgt;
+    const ctx = copy.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(canvas, 0, 0);
+    data = ctx.getImageData(0, 0, w, hgt).data;
+  } catch { return null; }
+  const at = (x, y) => { const i = 4 * (y * w + x); return (data[i] << 16) | (data[i + 1] << 8) | data[i + 2]; };
+  // Samples across [from, to) of the other direction.
+  function lines(len, from, to, pick) {
+    const samples = [];
+    for (let k = 1; k <= 40; k++) samples.push(from + Math.floor(((to - from) * k) / 41));
+    const out = [];
+    for (let p = 1; p < len - 1; p++) {
+      let n = 0;
+      for (const q of samples) {
+        const c = pick(p, q);
+        if (c !== pick(p - 1, q) && c !== pick(p + 1, q)) n++;
+      }
+      if (n >= samples.length * 0.7) out.push(p);
+    }
+    return out;
+  }
+  // Column lines first; the row lines are then looked for in the cells only (the row header has
+  // other lines and would be a large share of the samples in a narrow spreadsheet).
+  const xs = lines(w, 0, hgt, (x, y) => at(x, y));
+  if (xs.length < 3) return null;
+  const ys = lines(hgt, xs[0] + 2, w, (y, x) => at(x, y));
+  if (ys.length < 3) return null;
+  const even = (v) => v[2] - v[1] === v[1] - v[0];
+  // A selected cell range is drawn over the grid and can hide the first lines, so the header sizes are
+  // taken as the first line found, less whole rows or columns (a header is at most one row high and
+  // at most one column wide).
+  const row = ys[1] - ys[0];
+  const col = xs[1] - xs[0];
+  const head = ys[0] - row * Math.floor((ys[0] - 1) / row);
+  const rowHeader = xs[0] - col * Math.floor((xs[0] - 1) / col);
+  const g = { rowHeader: rowHeader / scale, col: col / scale, head: head / scale, row: row / scale };
+  return even(xs) && even(ys) && g.col >= 20 && g.row >= 10 ? g : null;
 }
 
-// Opens the regression window on A1:An (x) and B1:Bn (y). The spreadsheet must be showing (perspective
-// with S). Resolves true if GeoGebra shows exactly those ranges.
+function sheetEvent(overlay, [x, y], type, buttons) {
+  // The topmost element of the spreadsheet at the point (a GeoGebra message box left open may lie
+  // above it; the student closes that one, it does not stop the selection).
+  const target = document.elementsFromPoint(x, y).find((e) => overlay.contains(e));
+  if (!target) return false;
+  const o = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+  target.dispatchEvent(new PointerEvent(`pointer${type}`, o));
+  target.dispatchEvent(new MouseEvent(`mouse${type}`, o));
+  return true;
+}
+
+// Why the regression window could not be opened ({ ok: false, reason }):
+// 'sheet' the spreadsheet is not showing or B1 is out of reach, 'rows' row n could not be scrolled
+// into view, 'ranges' GeoGebra opened the window on other cells (or not at all).
+// Opens the regression window on A1:An (x) and B1:Bn (y). The spreadsheet must be showing (a
+// perspective with S). Rows below the visible part are scrolled into view while dragging, as a
+// student would. Resolves { ok: true } if GeoGebra shows exactly those ranges.
 export async function openTwoVarAnalysis(n) {
   const a = getApplet();
   const overlay = container && container.querySelector('.spreadsheetScrollOverlay');
-  if (!overlay) return false;
+  const canvas = container && container.querySelector('canvas.spreadsheetWidget');
+  if (!overlay) return { ok: false, reason: 'sheet' };
+  // The page itself never scrolls in the app; a scroll left by anything else is put back, so the
+  // spreadsheet is on screen where it is drawn.
+  document.documentElement.scrollTop = 0;
+  document.body.scrollTop = 0;
   overlay.scrollLeft = 0;
   overlay.scrollTop = 0;
+  // Right after a perspective switch the spreadsheet may not be laid out yet.
+  for (let i = 0; i < 20 && !(overlay.clientWidth && overlay.clientHeight); i++) await sleep(100);
   await sleep(150);
+  let g = measureSheet(canvas);
+  // The measured grid must fit the scroll area (header plus whole rows); otherwise the defaults.
+  const content = overlay.firstElementChild;
+  if (!g || (content && Math.abs(((content.scrollHeight - g.head) / g.row) % 1) > 0.01)) g = SHEET;
   const r = overlay.getBoundingClientRect();
-  const cell = (col, row) => [r.x + SHEET.rowHeader + SHEET.col * col + SHEET.col / 2, r.y + SHEET.head + SHEET.row * (row - 1) + SHEET.row / 2];
-  try { sheetDrag(overlay, cell(0, 1), cell(1, n)); } catch (e) { console.error(e); return false; }
+  // The part of the overlay cells are drawn in (without its scroll bars).
+  const bottom = r.y + overlay.clientHeight;
+  const right = r.x + overlay.clientWidth;
+  const cell = (col, row, top) => [r.x + g.rowHeader + g.col * col + g.col / 2, r.y + g.head + g.row * (row - 1) + g.row / 2 - top];
+  if (cell(1, 1, 0)[0] > right - 2 || cell(0, 1, 0)[1] > bottom - 2) return { ok: false, reason: 'sheet' };
+  if (!sheetEvent(overlay, cell(0, 1, 0), 'down', 1)) return { ok: false, reason: 'sheet' };
+  let end = cell(1, n, 0);
+  if (end[1] > bottom - g.row / 2) {
+    // Scroll so row n is in view, then drag on to it (GeoGebra extends the selection).
+    overlay.scrollTop = Math.max(0, end[1] - (bottom - g.row * 2));
+    overlay.dispatchEvent(new Event('scroll'));
+    await sleep(150);
+    end = cell(1, n, overlay.scrollTop);
+    if (end[1] > bottom - g.row / 2 || end[1] < r.y + g.head) {
+      sheetEvent(overlay, end, 'up', 0);
+      return { ok: false, reason: 'rows' };
+    }
+  }
+  sheetEvent(overlay, end, 'move', 1);
+  sheetEvent(overlay, end, 'up', 0);
   await sleep(50);
   a.setMode(MODE_TWO_VAR);
   // The view is built in the next frames.
   for (let i = 0; i < 20; i++) {
     await sleep(100);
     const s = dataAnalysisState();
-    if (s.open && s.ranges.length) return s.ranges.join(',') === `A1:A${n},B1:B${n}`;
+    if (s.open && s.ranges.length) return s.ranges.join(',') === `A1:A${n},B1:B${n}` ? { ok: true } : { ok: false, reason: 'ranges' };
   }
-  return false;
+  return { ok: false, reason: 'ranges' };
 }
 
 // The "Regresjonsmodell" select of the open regression window (and the polynomial degree select).
@@ -308,7 +412,7 @@ export function setAxisLabels(x, y) { getApplet().setAxisLabels(1, x, y); }
 // throws when the name is in use: both count as a failed command (see cmd()).
 export function rename(oldName, newName) {
   let ok = false;
-  try { ok = !!getApplet().renameObject(oldName, newName); } catch { ok = false; }
+  try { ok = !!quiet((a) => a.renameObject(oldName, newName)); } catch { ok = false; }
   if (!ok) cmdFailures++;
   return ok;
 }
@@ -333,7 +437,7 @@ export function setAxesAtEdge(xEdge, yEdge) {
     const rest = attrs.replace(/\s*axisCrossEdge="[^"]*"/, '');
     return `<axis id="${id}"${rest}${want[id] ? ' axisCrossEdge="true"' : ''}/>`;
   });
-  if (changed) a.setXML(xml.slice(0, start) + view + xml.slice(end));
+  if (changed) quiet(() => a.setXML(xml.slice(0, start) + view + xml.slice(end)));
 }
 
 // Which axes are drawn at the edge (see setAxesAtEdge).

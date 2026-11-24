@@ -28,12 +28,11 @@ export const AUTO_FAILED = 'Fant ingen modell som passer automatisk. Velg en mod
 // Auto mode: fits every model the data allows under a temporary name, reads R² from GeoGebra
 // (RSquare) and deletes the trial fit again. A trial GeoGebra refuses is skipped, not a failure.
 function trialFits(list, rows) {
-  const a = ggb.getApplet();
   const results = [];
   for (const m of eligibleModels(rows)) {
     const trial = freeLabel(TRIAL_BASE);
     let r2 = NaN;
-    if (a.evalCommand(fit(trial, list, m))) {
+    if (ggb.tryCmd(fit(trial, list, m))) {
       r2 = ggb.value(`RSquare(${list}, ${trial})`);
     }
     if (ggb.exists(trial)) ggb.del(trial);
@@ -48,12 +47,14 @@ function freeLabel(base) {
 }
 
 export const OVERWRITE_QUESTION = 'Regnearket har allerede tall i kolonne A/B. Vil du erstatte dem?';
+const NOTHING_DONE = 'Ingenting ble endret i GeoGebra. Sjekk feltene og prøv igjen.';
 export const NOT_REPLACED = 'Ingenting ble endret. Tallene i kolonne A/B står som før.';
 export const SHOW_WINDOW_LABEL = 'Vis regresjonsvinduet';
 const TRIAL_LIST = 'hexTrialListe';
 // The model in GeoGebra's Regression enum, and the name its "Regresjonsmodell" list shows (nb).
 const GGB_REGRESSION = { 'lineær': 'LINEAR', eksponentiell: 'GROWTH', andregrad: 'POLY', potens: 'POW' };
 const GGB_MODEL_TEXT = { 'lineær': 'Lineær', eksponentiell: 'Eksponentiell', andregrad: 'Polynom', potens: 'Potens' };
+const tooManyRows = (n) => `Tabellen har for mange rader til å vise i regnearket. Marker A1:B${n} og velg Regresjonsanalyse selv.`;
 const windowFailed = (n) => `Klarte ikke å åpne regresjonsvinduet. Marker A1:B${n} i regnearket og velg verktøyet «Regresjonsanalyse».`;
 
 const joinNo = (items) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} og ${items[items.length - 1]}`);
@@ -191,12 +192,14 @@ export function createRegressionForm(container, env, formId = 'regresjon') {
 
   // "Vis regresjonsvinduet": the table into A/B (like "Gjør det i GeoGebra") and GeoGebra's own
   // two-variable regression window on A1:An / B1:Bn with the model picked. No model function is made.
-  let showing = false;
-  async function showWindow() {
-    if (showing) return false;
-    showing = true;
-    showBtn.disabled = true;
-    try { return await showWindowInner(); } finally { showing = false; showBtn.disabled = false; }
+  // It runs as the panel's one job, like "Gjør det i GeoGebra" (both buttons are disabled meanwhile).
+  env.lock(showBtn);
+  function showWindow() {
+    return env.exclusive(async () => {
+      const ok = await showWindowInner();
+      if (!ok && err.el.hidden) err.show(NOTHING_DONE);
+      return ok;
+    });
   }
 
   async function showWindowInner() {
@@ -241,9 +244,13 @@ export function createRegressionForm(container, env, formId = 'regresjon') {
       if (noModel) err.show(AUTO_FAILED);
       return false;
     }
-    if (!(await ggb.openTwoVarAnalysis(rows.length))) {
-      try { ggb.setMode(0); } catch { /* ignore */ }
-      err.show(windowFailed(rows.length));
+    // The cells (and the form's list) were rewritten: the remembered answer of question 8 is stale.
+    env.clearSentence();
+    const opened = await ggb.openTwoVarAnalysis(rows.length);
+    if (!opened.ok) {
+      // A window left open on other cells would mislead: it is closed (the spreadsheet stays).
+      try { ggb.setMode(0); ggb.setPerspective('AGS'); } catch { /* ignore */ }
+      err.show(opened.reason === 'rows' ? tooManyRows(rows.length) : windowFailed(rows.length));
       return false;
     }
     const regression = GGB_REGRESSION[chosen];

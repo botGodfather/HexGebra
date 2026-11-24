@@ -256,6 +256,10 @@ export async function safeRun(errLine, fn) {
   const before = ggb.cmdFailureCount();
   let ok = true;
   try {
+    // GeoGebra's regression window (question 8, "Vis regresjonsvinduet") covers the graphics view.
+    // A run draws there, so the window is closed (the spreadsheet stays). safeRun is only called once
+    // the run's input has been checked, so a refused input leaves the window open.
+    if (ggb.dataAnalysisState().open) ggb.setPerspective('AGS');
     const r = await fn();
     if (r === false || ggb.cmdFailureCount() !== before) ok = false;
   } catch (err) {

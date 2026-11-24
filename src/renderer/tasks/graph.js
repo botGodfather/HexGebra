@@ -103,9 +103,7 @@ export function searchOutside(cmdFor, lo, hi) {
   for (let u = hi; u < WIDE; u += WIDE_STEP) ranges.push([u, Math.min(u + WIDE_STEP, WIDE)]);
   const found = [];
   for (const [u, v] of ranges) {
-    let labels = '';
-    try { labels = a.evalCommandGetLabels(cmdFor(u, v)) || ''; } catch { labels = ''; }
-    for (const l of String(labels).split(',').map((t) => t.trim()).filter(Boolean)) {
+    for (const l of ggb.tryCmdLabels(cmdFor(u, v))) {
       const x = a.getXcoord(l);
       const y = a.getYcoord(l);
       const outside = x < lo - 1e-9 || x > hi + 1e-9;
@@ -125,7 +123,7 @@ export function searchOutside(cmdFor, lo, hi) {
 // 3. inside safeRun: deletes the question's own objects from the last run (runTracker.begin), names the
 //    axes, defines or redefines the function (or uses the existing one picked) and calls
 //    act({ name, fn, p, d, created }). act returns { sentence?, note? } or false (the run then fails and
-//    everything is put back). Labels pushed to `created` are owned by the question. act may return
+//    everything is put back), or { fail: message } (put back too, and message is shown). Labels pushed to `created` are owned by the question. act may return
 //    `names` (the functions the answer depends on, default the function); the panel drops the
 //    remembered answer when one of them changes.
 // interval: true for questions that look for answers in an interval: with the default range 0 to 10
@@ -144,6 +142,7 @@ export async function runFunctionQuestion(env, qid, { prepare, act, interval = f
   if (p === false) return false;
   const d = getDecimals();
   let out = null;
+  let failMsg = null;
   const ok = await safeRun(env.err, () => {
     runTracker.begin(qid);
     applyAxisLabels(FN_ID, { X: fn.X, Y: fn.Y });
@@ -153,11 +152,16 @@ export async function runFunctionQuestion(env, qid, { prepare, act, interval = f
     const created = [];
     const r = act({ name, fn, p, d, created, failures });
     runTracker.record(qid, created);
+    if (r && r.fail) { failMsg = r.fail; return false; }
     if (r === false || ggb.cmdFailureCount() !== failures) return false;
     out = { name, ...r };
     return true;
   });
-  if (!ok) return false;
+  if (!ok) {
+    // A run act() refused with its own message is put back like any failed run, with that message.
+    if (failMsg) env.err.show(failMsg);
+    return false;
+  }
   const notes = [interval && fn.domain.isDefault ? DEFAULT_RANGE_NOTE : '', out.note || ''].filter(Boolean);
   if (notes.length) env.err.show(notes.join(' '));
   if (out.sentence) env.show(out.sentence, out.names || [out.name]); else env.clearSentence();
@@ -225,6 +229,23 @@ registerQuestion({
 export const K_LABEL = 'f(x) skal være lik';
 export const K_HINT = 'Skriv tallet f(x) skal være lik, f.eks. 80. Selve funksjonen skriver du øverst.';
 export const K_MISSING = 'Skriv inn tallet f(x) skal være lik, f.eks. 80.';
+export const SAME_FUNCTION = 'Begge sider er den samme funksjonen.';
+
+// True if functions f and g have the same values (where both are defined) at 23 points spread over
+// [lo, hi] and beyond it, i.e. f(x) = g(x) holds for every x and there is nothing to solve.
+export function sameFunction(f, g, lo, hi) {
+  let defined = 0;
+  const span = hi - lo || 1;
+  for (let i = -5; i <= 17; i++) {
+    const x = (lo + (span * i) / 12 + 1e-3).toFixed(6);
+    const u = ggb.value(`${f}(${x})`);
+    const v = ggb.value(`${g}(${x})`);
+    if (!Number.isFinite(u) || !Number.isFinite(v)) continue;
+    if (Math.abs(u - v) > 1e-9 * Math.max(1, Math.abs(u))) return false;
+    defined++;
+  }
+  return defined >= 3;
+}
 export const K_NOT_NUMBER = 'Skriv inn verdien for f(x) som et tall, eller et uttrykk med x.';
 
 registerQuestion({
@@ -248,6 +269,9 @@ registerQuestion({
         prepare() {
           const text = stripFunctionPrefix(kField.input.value);
           if (!text) { env.err.show(K_MISSING); return false; }
+          // An equation or comparison left after the prefix (e.g. "x=3") is neither a value nor an
+          // expression; GeoGebra is not asked.
+          if (/[=<>≤≥]/.test(text)) { env.err.show(K_NOT_NUMBER); return false; }
           if (hasVariableX(text)) return { expr: text, shown: echoExpression(text) };
           const { value: k, shown } = readNumberInput(text);
           if (!Number.isFinite(k)) { env.err.show(K_NOT_NUMBER); return false; }
@@ -266,6 +290,7 @@ registerQuestion({
           if (!ggb.cmd(defineFunction(g, normalizeExpression(p.expr), a, b))) return false;
           runTracker.setOwnedFunction('losning', g);
           if (ggb.getApplet().getObjectType(g) !== 'function') return false;
+          if (sameFunction(name, g, lo, hi)) return { fail: SAME_FUNCTION };
           viewFunctions([name, g], lo, hi);
           const xs = [];
           for (const l of ggb.cmdLabels(intersect(name, g, lo, hi))) {

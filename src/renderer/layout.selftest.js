@@ -45,4 +45,12 @@ registerCases('layout', [
       checkFills('after growing back');
     },
   },
+  {
+    name: 'no GeoGebra error box left open by HexGebra (round 3 review)',
+    async run() {
+      const left = [...document.querySelectorAll('.dialogComponent, .gwt-DialogBox')].map((e) => e.textContent.slice(0, 60));
+      if (left.length) throw new Error('boxes: ' + left.join(' | '));
+    },
+  },
 ]);
+

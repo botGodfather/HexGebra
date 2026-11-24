@@ -314,5 +314,38 @@ registerCases('graph', [
       }
     },
   },
+  {
+    name: 'refused commands leave no GeoGebra error box; same function and equations are explained (round 3 review)',
+    run: () => withPanel(async (t) => {
+      const boxes = () => document.querySelectorAll('.dialogComponent, .gwt-DialogBox').length;
+      const before = boxes();
+      if (await t.run('losning', { fn: 'x^2', k: 'x+' })) throw new Error('x+ accepted');
+      if (t.error() !== 'GeoGebra forsto ikke uttrykket. Sjekk at det er skrevet riktig.') throw new Error('message: ' + t.error());
+      if (boxes() !== before) throw new Error('GeoGebra error box left open');
+      // The student's own typing still gets GeoGebra's feedback: the setting is on again.
+      for (const k of ['f(x)', 'x^2', 'y = x*x']) {
+        if (await t.run('losning', { k })) throw new Error(`${k} accepted`);
+        if (t.error() !== 'Begge sider er den samme funksjonen.') throw new Error(`${k}: ` + t.error());
+        if (ggb.exists('g')) throw new Error('g left: ' + ggb.allNames());
+      }
+      const failures = ggb.cmdFailureCount();
+      if (await t.run('losning', { k: 'x=3' })) throw new Error('x=3 accepted');
+      if (t.error() !== 'Skriv inn verdien for f(x) som et tall, eller et uttrykk med x.') throw new Error('message: ' + t.error());
+      if (ggb.cmdFailureCount() !== failures) throw new Error('GeoGebra was asked');
+    }),
+  },
+  {
+    name: 'the regression window is closed only by a run that passed its checks (round 3 review)',
+    run: () => withPanel(async (t) => {
+      t.pick('regresjon');
+      t.question('regresjon').setRows([[0, 1], [1, 3], [2, 5]]);
+      if (!(await t.question('regresjon').showWindow())) throw new Error('window failed: ' + t.error());
+      if (await t.run('losning', { fn: 'x', k: '' })) throw new Error('empty k accepted');
+      if (!ggb.dataAnalysisState().open) throw new Error('window closed by a refused run');
+      if (!(await t.run('losning', { k: '2' }))) throw new Error('run failed: ' + t.error());
+      if (ggb.dataAnalysisState().open) throw new Error('window still open over the graph');
+      ggb.setPerspective('AG');
+    }),
+  },
 ]);
 
