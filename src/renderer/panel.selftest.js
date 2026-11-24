@@ -130,4 +130,13 @@ registerCases('panel', [
       near(ggb.value('f(4)'), 1 + Math.E + 0.5, 1e-9, 'f(4)');
     }),
   },
+  {
+    name: 'axis tip in the header (tilbakemelding 3)',
+    async run() {
+      const tip = document.querySelector('#sidebar .header .axis-tip');
+      if (!tip || tip.textContent !== 'Tips: Hold inne Shift og dra i en akse for å endre hvor mye av aksen som vises.') throw new Error('tip: ' + (tip && tip.textContent));
+      if (tip.hidden || tip.offsetParent === null) throw new Error('tip hidden');
+    },
+  },
 ]);
+

@@ -7,7 +7,7 @@ import { parseDomain } from '../lib/format.js';
 
 export const NOT_IN_USE = 'Ikke i bruk for dette spørsmålet';
 export const NAMES_ONLY = 'Bare navn og aksenavn brukes for dette spørsmålet';
-export const NO_FUNCTION = 'Skriv inn funksjonen i «f(x) =», eller velg en funksjon som finnes.';
+export const NO_FUNCTION = 'Skriv inn funksjonen fra oppgaven øverst, under «1 · Funksjonen fra oppgaven».';
 const DOMAIN_HINT = 'Står det ingen start og slutt i oppgaven? La begge stå tomme.';
 
 export function createFunctionSection(prefix) {
@@ -52,9 +52,9 @@ export function createFunctionSection(prefix) {
     signature() { return [...el.querySelectorAll('input')].map((i) => i.value); },
     // The axis names ({X, Y}, empty ones left out).
     names() { return ctx.read(); },
-    // Everything questions 1-7 need, or { error }.
+    // Everything questions 1-7 need, or { error, focus? } (focus: the field to take the student to).
     read() {
-      if (combo.isEmpty()) return { error: NO_FUNCTION };
+      if (combo.isEmpty()) return { error: NO_FUNCTION, focus: combo.input };
       const dom = parseDomain(aField.input.value, bField.input.value);
       if (dom.error) return { error: dom.error };
       return { combo, nameField, domain: dom, ...ctx.read() };

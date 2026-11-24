@@ -50,8 +50,8 @@ export async function mountPanel({ fresh = true } = {}) {
     sentence: () => host.querySelector('.panel > .sentences p')?.textContent || '',
     sentences: () => host.querySelector('.panel > .sentences').textContent,
     texts: () => [...host.querySelectorAll('.panel > .sentences .sentence p')].map((p) => p.textContent),
-    error: () => host.querySelector('.panel > .error-line').textContent,
-    errorShown: () => !host.querySelector('.panel > .error-line').hidden,
+    error: () => host.querySelector('.panel .error-line').textContent,
+    errorShown: () => !host.querySelector('.panel .error-line').hidden,
     done: () => host.remove(),
   };
   return t;

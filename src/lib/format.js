@@ -79,6 +79,12 @@ export function isNumberExpression(text) {
   return /^[\d.,+\-−*·×/^()πℯ%√²³\s]*$/.test(t.replace(/sqrt|pi/gi, ''));
 }
 
+// True if text uses the variable x on its own ("x", "2x", "3x^2", "sin(x)"), not only inside a name
+// such as "exp" or "max". A digit or ")" right before x is a product (2x), so only letters are excluded.
+export function hasVariableX(text) {
+  return /(?<![A-Za-zÆØÅæøå_])x(?![A-Za-zÆØÅæøå_])/.test(String(text));
+}
+
 export const DOMAIN_ONE_EMPTY = 'Fyll ut både «fra x =» og «til x =», eller la begge stå tomme.';
 export const DOMAIN_ORDER = 'Sjekk at «fra x =» er mindre enn «til x =», og at begge er tall.';
 // The range used for the view and for interval questions when the task gives no start and end.

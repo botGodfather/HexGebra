@@ -7,6 +7,7 @@ import { getQuestions } from './tasks.js';
 import { createFunctionSection } from './functionSection.js';
 
 export const RUN_LABEL = 'Gjør det i GeoGebra';
+export const NOTHING_DONE = 'Ingenting ble endret i GeoGebra. Sjekk feltene og prøv igjen.';
 
 export function createPanel(host, { prefix = 'hx', selected } = {}) {
   const fn = createFunctionSection(prefix);
@@ -63,8 +64,10 @@ export function createPanel(host, { prefix = 'hx', selected } = {}) {
   }
 
   const qSection = h('section', { className: 'q-section' }, h('h2', { textContent: '2 · Hva spør oppgaven om?' }), cards);
-  const runArea = h('div', { className: 'run-area' }, runBtn);
-  panel.el = h('div', { className: 'panel' }, fn.el, qSection, runArea, err.el, sentences.el);
+  // The error line sits in the sticky run area under the button, so it is always in view: below the
+  // cards it was often scrolled out of sight, and a refused run looked like nothing happened.
+  const runArea = h('div', { className: 'run-area' }, runBtn, err.el);
+  panel.el = h('div', { className: 'panel' }, fn.el, qSection, runArea, sentences.el);
   host.append(panel.el);
 
   // What the answer depended on: section 1's inputs and the GeoGebra state of the named functions.
@@ -119,6 +122,9 @@ export function createPanel(host, { prefix = 'hx', selected } = {}) {
       let ok = false;
       let mode = null;
       try { mode = ggb.getMode(); } catch { /* applet not ready */ }
+      // GeoGebra's regression window (question 8, "Vis regresjonsvinduet") covers the graphics view.
+      // Any other question draws there, so it is closed first (the spreadsheet stays).
+      try { if (id !== 'regresjon' && ggb.dataAnalysisState().open) ggb.setPerspective('AGS'); } catch { /* applet not ready */ }
       try {
         err.clear();
         ok = !!(await inst.run());
@@ -130,6 +136,8 @@ export function createPanel(host, { prefix = 'hx', selected } = {}) {
         panel.running = false;
         runBtn.disabled = false;
       }
+      // Never silent: a run that did nothing always says so.
+      if (!ok && err.el.hidden) err.show(NOTHING_DONE);
       // A run that changed the tool (e.g. the perspective switch for regression) ends in Flytt.
       try { if (mode !== null && ggb.getMode() !== mode) ggb.setMode(0); } catch { /* ignore */ }
       if (ok) sentences.el.scrollIntoView?.({ block: 'nearest' });

@@ -199,6 +199,97 @@ export function setView(xmin, xmax, ymin, ymax) { getApplet().setCoordSystem(xmi
 export function setMode(mode) { getApplet().setMode(mode); }
 export function getMode() { return getApplet().getMode(); }
 
+// --- GeoGebra's own two-variable regression window (the Data Analysis view, view id 70) ---
+// Bundle 5.4.937.0 has no API call for it: setPerspective() strings have no letter for view 70, and
+// setXML() neither shows the view nor loads its data source. GeoGebra's own route does work: select
+// the cells in the spreadsheet, then pick the tool "Regresjonsanalyse" (mode 2021), and the view opens
+// on the selected ranges, exactly as when the student does it by hand. The spreadsheet is drawn on a
+// canvas, so the cells are selected with a pointer drag from A1 to Bn on it. The result is checked
+// in the construction XML (<dataAnalysis> lists the ranges the view shows).
+export const MODE_TWO_VAR = 2021;
+// Default spreadsheet geometry in this bundle (px): row header width, column width, header and row height.
+const SHEET = { rowHeader: 52, col: 70, head: 25, row: 25 };
+// The "Regresjonsmodell" select lists GeoGebra's Regression enum in this order.
+const REGRESSION_ORDER = ['NONE', 'LINEAR', 'LOG', 'POLY', 'POW', 'EXP', 'GROWTH', 'SIN', 'LOGISTIC'];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// { open, ranges: ['A1:A5', 'B1:B5'], regression: 'LINEAR' } from the construction XML.
+export function dataAnalysisState() {
+  const xml = getApplet().getXML();
+  const view = xml.match(/<view id="70"[^>]*>/);
+  const da = xml.match(/<dataAnalysis([^>]*)>([\s\S]*?)<\/dataAnalysis>/);
+  return {
+    open: !!view && /visible="true"/.test(view[0]),
+    ranges: da ? [...da[2].matchAll(/ranges="([^"]*)"/g)].map((m) => m[1]) : [],
+    regression: da ? ((da[1].match(/regression="([^"]*)"/) || [])[1] || '') : '',
+  };
+}
+
+function sheetDrag(overlay, from, to) {
+  const send = ([x, y], type, buttons) => {
+    // The topmost element of the spreadsheet at the point (a GeoGebra message box left open may lie
+    // above it; the student closes that one, it does not stop the selection).
+    const target = document.elementsFromPoint(x, y).find((e) => overlay.contains(e));
+    if (!target) throw new Error(`spreadsheet cell not reachable at ${Math.round(x)}, ${Math.round(y)}`);
+    const o = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+    target.dispatchEvent(new PointerEvent(`pointer${type}`, o));
+    target.dispatchEvent(new MouseEvent(`mouse${type}`, o));
+  };
+  send(from, 'down', 1);
+  send(to, 'move', 1);
+  send(to, 'up', 0);
+}
+
+// Opens the regression window on A1:An (x) and B1:Bn (y). The spreadsheet must be showing (perspective
+// with S). Resolves true if GeoGebra shows exactly those ranges.
+export async function openTwoVarAnalysis(n) {
+  const a = getApplet();
+  const overlay = container && container.querySelector('.spreadsheetScrollOverlay');
+  if (!overlay) return false;
+  overlay.scrollLeft = 0;
+  overlay.scrollTop = 0;
+  await sleep(150);
+  const r = overlay.getBoundingClientRect();
+  const cell = (col, row) => [r.x + SHEET.rowHeader + SHEET.col * col + SHEET.col / 2, r.y + SHEET.head + SHEET.row * (row - 1) + SHEET.row / 2];
+  try { sheetDrag(overlay, cell(0, 1), cell(1, n)); } catch (e) { console.error(e); return false; }
+  await sleep(50);
+  a.setMode(MODE_TWO_VAR);
+  // The view is built in the next frames.
+  for (let i = 0; i < 20; i++) {
+    await sleep(100);
+    const s = dataAnalysisState();
+    if (s.open && s.ranges.length) return s.ranges.join(',') === `A1:A${n},B1:B${n}`;
+  }
+  return false;
+}
+
+// The "Regresjonsmodell" select of the open regression window (and the polynomial degree select).
+function regressionSelects() {
+  const all = container ? [...container.querySelectorAll('select')] : [];
+  return { model: all.find((s) => s.options.length === REGRESSION_ORDER.length), degree: all.find((s) => s.options.length === 8 && s.options[0].value === '2') };
+}
+
+// The option text GeoGebra shows for a regression (e.g. "Eksponentiell"), or '' if the window is not open.
+export function regressionOptionText(regression) {
+  const { model } = regressionSelects();
+  const i = REGRESSION_ORDER.indexOf(regression);
+  return model && i >= 0 && model.options[i] ? model.options[i].text : '';
+}
+
+// Picks regression (e.g. 'LINEAR', 'GROWTH', 'POLY' with degree) in the open window's select, as a
+// student would. Resolves true if GeoGebra reports that regression afterwards.
+export async function selectRegression(regression, degree = 2) {
+  const { model, degree: deg } = regressionSelects();
+  const i = REGRESSION_ORDER.indexOf(regression);
+  if (!model || i < 0) return false;
+  const change = (s) => s.dispatchEvent(new Event('change', { bubbles: true }));
+  model.selectedIndex = i;
+  change(model);
+  if (regression === 'POLY' && deg && deg.value !== String(degree)) { deg.value = String(degree); change(deg); }
+  await sleep(100);
+  return dataAnalysisState().regression === regression;
+}
+
 // Axis labels of graphics view 1, read from the construction XML (they are saved with it).
 export function getAxisLabels() {
   const doc = new DOMParser().parseFromString(getApplet().getXML(), 'text/xml');

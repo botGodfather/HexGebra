@@ -236,4 +236,83 @@ registerCases('graph', [
       if (!t.sentence().startsWith('f(2·π) =')) throw new Error('sentence: ' + t.sentence());
     }),
   },
+  {
+    name: 'question 3, tilbakemelding 3 (a, c): empty function field: message and focus, nothing changed',
+    run: () => withPanel(async (t) => {
+      for (const k of ['x', 'f(x)=x']) {
+        if (await t.run('losning', { fn: '', k })) throw new Error(`run with k = ${k} accepted`);
+        if (t.error() !== 'Skriv inn funksjonen fra oppgaven øverst, under «1 · Funksjonen fra oppgaven».') throw new Error('message: ' + t.error());
+        if (document.activeElement !== t.field('fn')) throw new Error('focus not moved to the function field');
+        if (ggb.allNames().length) throw new Error('construction changed: ' + ggb.allNames());
+        t.field('k').focus();
+      }
+    }),
+  },
+  {
+    name: 'question 3, tilbakemelding 3 (b): f(x) = x and 80, answer outside 0 to 10',
+    run: () => withPanel(async (t) => {
+      if (!(await t.run('losning', { fn: 'x', k: '80' }))) throw new Error('run failed: ' + t.error());
+      const want = 'Grafen til f og linjen y = 80 skjærer ikke hverandre for x fra 0 til 10. Utenfor x fra 0 til 10 skjærer de hverandre når x = 80.';
+      if (t.sentence() !== want) throw new Error('sentence: ' + t.sentence());
+      if (!ggb.exists('L') || JSON.stringify(t.question('losning').lastOutside.map(Math.round)) !== '[80]') throw new Error('outside: ' + t.question('losning').lastOutside);
+      // A typed "f(x) =" in the function field works too.
+      if (!(await t.run('losning', { fn: 'f(x)=x', k: '3' }))) throw new Error('prefixed run failed: ' + t.error());
+      if (t.sentence() !== 'For x fra 0 til 10 skjærer grafen til f og linjen y = 3 hverandre når x = 3.') throw new Error('sentence: ' + t.sentence());
+    }),
+  },
+  {
+    name: 'question 3, tilbakemelding 3 (d): an expression with x is solved as f(x) = g(x)',
+    run: () => withPanel(async (t) => {
+      if (!(await t.run('losning', { fn: '2x+1', k: 'x' }))) throw new Error('run failed: ' + t.error());
+      if (!ggb.isFunction('g') || ggb.value('g(3)') !== 3) throw new Error('g: ' + ggb.allNames());
+      const want = 'Grafen til f og grafen til g skjærer ikke hverandre for x fra 0 til 10. Utenfor x fra 0 til 10 skjærer de hverandre når x = -1.';
+      if (t.sentence() !== want) throw new Error('sentence: ' + t.sentence());
+      if (!t.sentences().includes('Jeg har tegnet g(x) = x og funnet skjæringspunktene med grafen til f i GeoGebra.')) throw new Error('example: ' + t.sentences());
+      // With a domain, prefixes stripped: y = x^2 against x + 2 on -5..5 meets at -1 and 2.
+      if (!(await t.run('losning', { fn: 'x+2', a: '-5', b: '5', k: 'y = x^2' }))) throw new Error('second run failed: ' + t.error());
+      if (t.sentence() !== 'Grafen til f og grafen til g skjærer hverandre når x = -1 og x = 2.') throw new Error('sentence: ' + t.sentence());
+      if (ggb.functionNames().length !== 2 || ggb.value('g(3)') !== 9) throw new Error('g not redefined in place: ' + ggb.functionNames());
+      if (ggb.getApplet().getAllObjectNames('point').length !== 2) throw new Error('points: ' + ggb.allNames());
+      // Back to a number: g is not needed any more.
+      if (!(await t.run('losning', { k: '6' }))) throw new Error('number run failed: ' + t.error());
+      if (ggb.exists('g') || t.sentence() !== 'Grafen til f og linjen y = 6 skjærer hverandre når x = 4.') throw new Error('after number: ' + ggb.allNames() + ' ' + t.sentence());
+      // Something that is neither a number nor an expression in x says so.
+      if (await t.run('losning', { k: 'abc' })) throw new Error('abc accepted');
+      if (t.error() !== 'Skriv inn verdien for f(x) som et tall, eller et uttrykk med x.') throw new Error('message: ' + t.error());
+      if (await t.run('losning', { k: '' })) throw new Error('empty accepted');
+      if (t.error() !== 'Skriv inn tallet f(x) skal være lik, f.eks. 80.') throw new Error('message: ' + t.error());
+      const label = t.host.querySelector('label[for$="-losning-k"]');
+      if (!label || label.textContent !== 'f(x) skal være lik') throw new Error('label: ' + (label && label.textContent));
+      if (!label.parentElement.textContent.includes('Skriv tallet f(x) skal være lik, f.eks. 80. Selve funksjonen skriver du øverst.')) throw new Error('hint missing');
+    }),
+  },
+  {
+    name: 'the error line is in view in the real sidebar (tilbakemelding 3)',
+    async run() {
+      await window.__hexgebraStartup;
+      const p = window.__hexgebraPanel();
+      const side = document.getElementById('sidebar');
+      const fnInput = side.querySelector('[data-field="fn"]');
+      const k = side.querySelector('[data-field="k"]');
+      const before = p.selected;
+      const old = [fnInput.value, k.value];
+      try {
+        p.select('losning');
+        fnInput.value = '';
+        k.value = 'x';
+        side.scrollTop = 0;
+        side.querySelector('[data-action="run"]').click();
+        if (await p.lastRun) throw new Error('run accepted');
+        const e = side.querySelector('.panel .error-line');
+        const r = e.getBoundingClientRect();
+        const s = side.getBoundingClientRect();
+        if (e.hidden || !e.textContent) throw new Error('no message');
+        if (r.top < s.top || r.bottom > s.bottom + 1) throw new Error(`message out of view: ${r.top}-${r.bottom} in ${s.top}-${s.bottom}`);
+      } finally {
+        [fnInput.value, k.value] = old;
+        p.select(before);
+      }
+    },
+  },
 ]);
+

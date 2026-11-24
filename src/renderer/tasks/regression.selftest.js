@@ -15,7 +15,7 @@ async function setup() {
 }
 
 const sentence = (host) => host.querySelector('.panel > .sentences p')?.textContent || '';
-const errorText = (host) => host.querySelector('.panel > .error-line').textContent;
+const errorText = (host) => host.querySelector('.panel .error-line').textContent;
 
 // The graph questions in the same panel as the regression.
 function graphIn(r) {
@@ -399,4 +399,52 @@ registerCases('regression', [
       } finally { t.done(); }
     },
   },
+  {
+    name: '"Vis regresjonsvinduet" opens the GeoGebra regression window on A/B with the model picked (tilbakemelding 3)',
+    async run() {
+      const t = await setup();
+      const q = t.t.question('regresjon');
+      const click = async () => { t.host.querySelector('[data-action="regression-window"]').click(); return q.lastShow; };
+      try {
+        const btn = t.host.querySelector('[data-action="regression-window"]');
+        if (!btn || btn.textContent !== 'Vis regresjonsvinduet') throw new Error('no button');
+        // Validated like "Gjør det i GeoGebra".
+        t.form.setRows([[0, 3]]);
+        if (await click()) throw new Error('one row accepted');
+        if (errorText(t.host) !== 'Fyll ut minst 2 rader med x og y.') throw new Error('message: ' + errorText(t.host));
+        // Linear data, automatic model: lineær, picked in GeoGebra's window.
+        t.form.setRows([[0, 3], [1, 5], [2, 7], [3, 9]]);
+        if (!(await click())) throw new Error('window failed: ' + errorText(t.host));
+        let s = ggb.dataAnalysisState();
+        if (!s.open || s.ranges.join(',') !== 'A1:A4,B1:B4') throw new Error('window: ' + JSON.stringify(s));
+        if (s.regression !== 'LINEAR' || !q.lastWindow.picked) throw new Error('model: ' + JSON.stringify(s));
+        if (ggb.value('A4') !== 3 || ggb.value('B4') !== 9) throw new Error('cells');
+        const sel = [...document.querySelectorAll('#ggb select')].find((e) => e.options.length === 9);
+        if (!sel || sel.options[sel.selectedIndex].text !== 'Lineær') throw new Error('select: ' + (sel && sel.value));
+        if (!t.host.querySelector('.r2-line').textContent.endsWith('→ valgt: lineær')) throw new Error('R² line: ' + t.host.querySelector('.r2-line').textContent);
+        // No model function, no trial objects left; only the cells (and the session marker).
+        const names = ggb.allNames().filter((n) => n !== runTracker.MARKER);
+        if (ggb.functionNames().length || names.some((n) => !/^[AB][1-4]$/.test(n))) throw new Error('objects: ' + names);
+        if (sentence(t.host)) throw new Error('sentence shown: ' + sentence(t.host));
+        // A chosen model, with more rows: the window follows.
+        t.form.setModel('eksponentiell');
+        t.form.setRows([[0, 300], [1, 312], [2, 324.5], [3, 337.5], [4, 351]]);
+        if (!(await click())) throw new Error('second window failed: ' + errorText(t.host));
+        s = ggb.dataAnalysisState();
+        if (s.ranges.join(',') !== 'A1:A5,B1:B5' || s.regression !== 'GROWTH') throw new Error('second window: ' + JSON.stringify(s));
+        if (ggb.functionNames().length) throw new Error('function made: ' + ggb.functionNames());
+        // Another question draws in the graphics view, so the window is closed for it.
+        if (!(await t.t.run('tegn', { fn: 'x', a: '0', b: '4' }))) throw new Error('graph run failed: ' + errorText(t.host));
+        if (ggb.dataAnalysisState().open) throw new Error('regression window still covers the graphics view');
+        t.t.pick('regresjon');
+        // "Gjør det i GeoGebra" still makes the model in the graphics view.
+        if (!(await t.form.run())) throw new Error('run failed: ' + errorText(t.host));
+        if (!ggb.isFunction('g') || !sentence(t.host).includes('1,04^x')) throw new Error('run: ' + sentence(t.host));
+      } finally {
+        try { ggb.setPerspective('AG'); } catch { /* ignore */ }
+        t.done();
+      }
+    },
+  },
 ]);
+

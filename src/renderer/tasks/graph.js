@@ -4,12 +4,16 @@ import * as ggb from '../ggb.js';
 import * as runTracker from '../runTracker.js';
 import { registerQuestion } from '../tasks.js';
 import {
-  numberField, safeRun, checkFunctionName, applyAxisLabels, showView, symbolBar,
+  h, numberField, safeRun, checkFunctionName, applyAxisLabels, showView, symbolBar, readNumberInput,
 } from '../ui.js';
 import { getDecimals } from '../settings.js';
-import { normalizeExpression, nextFunctionName, echoValue } from '../../lib/format.js';
+import {
+  normalizeExpression, nextFunctionName, echoValue, stripFunctionPrefix, echoExpression, hasVariableX,
+} from '../../lib/format.js';
 import { defineFunction, pointOnGraph, horizontalLine, intersect, viewBox } from '../../lib/commands.js';
-import { graphSentence, valueAtSentence, solveForSentence, DEFAULT_RANGE_NOTE } from '../../lib/sentences.js';
+import {
+  graphSentence, valueAtSentence, solveForSentence, solveForFunctionSentence, DEFAULT_RANGE_NOTE,
+} from '../../lib/sentences.js';
 
 // The function section owns the function under this form id (one function for questions 1-7).
 export const FN_ID = 'funksjon';
@@ -128,7 +132,12 @@ export function searchOutside(cmdFor, lo, hi) {
 // they always show DEFAULT_RANGE_NOTE.
 export async function runFunctionQuestion(env, qid, { prepare, act, interval = false }) {
   const fn = env.fn.read();
-  if (fn.error) { env.err.show(fn.error); return false; }
+  if (fn.error) {
+    env.err.show(fn.error);
+    // An empty function field: the student is taken to it.
+    if (fn.focus) { try { fn.focus.focus(); } catch { /* ignore */ } }
+    return false;
+  }
   const wanted = newFunctionName(env.err, FN_ID, fn.combo, fn.nameField);
   if (wanted === false) return false;
   const p = prepare ? prepare(fn, wanted) : {};
@@ -213,45 +222,88 @@ registerQuestion({
   },
 });
 
+export const K_LABEL = 'f(x) skal være lik';
+export const K_HINT = 'Skriv tallet f(x) skal være lik, f.eks. 80. Selve funksjonen skriver du øverst.';
+export const K_MISSING = 'Skriv inn tallet f(x) skal være lik, f.eks. 80.';
+export const K_NOT_NUMBER = 'Skriv inn verdien for f(x) som et tall, eller et uttrykk med x.';
+
 registerQuestion({
   id: 'losning',
   n: 3,
   title: 'Når er f(x) lik …?',
   example: 'Når var temperaturen 80 grader?',
   create(body, env) {
-    const kField = mathNumber(`${env.prefix}-k`, 'f(x) =', 'k');
+    const kField = mathNumber(`${env.prefix}-k`, K_LABEL, 'k');
+    kField.el.append(h('div', { className: 'hint', textContent: K_HINT }));
     body.append(kField.el);
     const q = {
       lastXs: null,
       lastOutside: null,
+      lastG: null,
       run: () => runFunctionQuestion(env, 'losning', {
         interval: true,
+        // A number (or number expression) k: f(x) = k, solved with the line y = k. An expression with
+        // x (a typed "f(x) =" or "y =" in front is dropped): f(x) = g(x), solved like question 7 with
+        // g as the question's own function.
         prepare() {
-          const { value: k, shown } = kField.readEcho();
-          if (!Number.isFinite(k)) { env.err.show('Skriv inn verdien for f(x) som et tall.'); return false; }
+          const text = stripFunctionPrefix(kField.input.value);
+          if (!text) { env.err.show(K_MISSING); return false; }
+          if (hasVariableX(text)) return { expr: text, shown: echoExpression(text) };
+          const { value: k, shown } = readNumberInput(text);
+          if (!Number.isFinite(k)) { env.err.show(K_NOT_NUMBER); return false; }
           return { k, shown };
         },
-        act({ name, fn, p: { k, shown }, d, created }) {
-          const { lo, hi, isDefault } = fn.domain;
-          viewFunctions([name], lo, hi, { extraYs: [k] });
-          const line = freeLabel('L');
-          ggb.cmd(horizontalLine(line, k));
-          created.push(line);
+        act({ name, fn, p, d, created }) {
+          const { a, b, lo, hi, isDefault } = fn.domain;
+          let g = runTracker.ownedFunction('losning');
+          q.lastG = null;
+          if (p.expr === undefined) {
+            // A number now: a g from an earlier run with an expression is not needed any more.
+            if (g && g !== name) ggb.del(g);
+            return solveForNumber({ name, fn, p, d, created });
+          }
+          if (!g || g === name) g = nextFunctionName(ggb.allNames());
+          if (!ggb.cmd(defineFunction(g, normalizeExpression(p.expr), a, b))) return false;
+          runTracker.setOwnedFunction('losning', g);
+          if (ggb.getApplet().getObjectType(g) !== 'function') return false;
+          viewFunctions([name, g], lo, hi);
           const xs = [];
-          // Intersect gives an undefined point when there is no solution: drop those.
-          for (const l of ggb.cmdLabels(intersect(name, line, lo, hi))) {
+          for (const l of ggb.cmdLabels(intersect(name, g, lo, hi))) {
             const pt = ggb.xy(l);
             if (Number.isFinite(pt.x) && Number.isFinite(pt.y)) { xs.push(pt.x); created.push(l); } else ggb.del(l);
           }
           xs.sort((u, v) => u - v);
-          // With the default range, solutions outside 0..10 are looked for too and named in the sentence.
-          const outside = isDefault ? searchOutside((u, v) => intersect(name, line, u, v), lo, hi).map((pt) => pt.x) : [];
+          const outside = isDefault ? searchOutside((u, v) => intersect(name, g, u, v), lo, hi).map((pt) => pt.x) : [];
           q.lastXs = xs;
           q.lastOutside = outside;
-          return { sentence: solveForSentence({ name, k: shown, xs, outside, a: lo, b: hi, d, X: fn.X, Y: fn.Y, defaultRange: isDefault }) };
+          q.lastG = g;
+          return {
+            names: [name, g],
+            sentence: solveForFunctionSentence({ f: name, g, gExpr: p.shown, xs, outside, a: lo, b: hi, d, defaultRange: isDefault }),
+          };
         },
       }),
     };
+
+    function solveForNumber({ name, fn, p: { k, shown }, d, created }) {
+      const { lo, hi, isDefault } = fn.domain;
+      viewFunctions([name], lo, hi, { extraYs: [k] });
+      const line = freeLabel('L');
+      ggb.cmd(horizontalLine(line, k));
+      created.push(line);
+      const xs = [];
+      // Intersect gives an undefined point when there is no solution: drop those.
+      for (const l of ggb.cmdLabels(intersect(name, line, lo, hi))) {
+        const pt = ggb.xy(l);
+        if (Number.isFinite(pt.x) && Number.isFinite(pt.y)) { xs.push(pt.x); created.push(l); } else ggb.del(l);
+      }
+      xs.sort((u, v) => u - v);
+      // With the default range, solutions outside 0..10 are looked for too and named in the sentence.
+      const outside = isDefault ? searchOutside((u, v) => intersect(name, line, u, v), lo, hi).map((pt) => pt.x) : [];
+      q.lastXs = xs;
+      q.lastOutside = outside;
+      return { sentence: solveForSentence({ name, k: shown, xs, outside, a: lo, b: hi, d, X: fn.X, Y: fn.Y, defaultRange: isDefault }) };
+    }
     return q;
   },
 });

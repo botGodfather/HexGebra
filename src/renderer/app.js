@@ -30,6 +30,8 @@ import './layout.selftest.js';
 
 export function getDecimals() { return readDecimals(); }
 
+export const AXIS_TIP = 'Tips: Hold inne Shift og dra i en akse for å endre hvor mye av aksen som vises.';
+
 const ready = loadGeoGebra(document.getElementById('ggb'));
 ready.catch((err) => console.error('GeoGebra load failed:', err));
 
@@ -105,7 +107,11 @@ header.className = 'header';
 const headerRow = document.createElement('div');
 headerRow.className = 'header-row';
 headerRow.append(shotBtn, labelled('Desimaler', decimalSelect), newBtn);
-header.append(headerRow, shotMsg);
+// GeoGebra rescales an axis when it is dragged with Shift held (enableShiftDragZoom in ggb.js).
+const axisTip = document.createElement('div');
+axisTip.className = 'hint axis-tip';
+axisTip.textContent = AXIS_TIP;
+header.append(headerRow, axisTip, shotMsg);
 
 const taskHost = document.createElement('div');
 taskHost.id = 'task-host';

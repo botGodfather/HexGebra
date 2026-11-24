@@ -52,11 +52,32 @@ export function solveForSentence({ name, k, xs, a, b, d, X, Y, defaultRange = fa
     if (xs.length === 1 && !outside.length && X && Y) main += ` Det betyr at ${Y} er ${fk} når ${X} er ${formatNumber(xs[0], d)}.`;
   }
   if (defaultRange && outside.length) {
-    main += ` Utenfor x fra ${ex(a)} til ${ex(b)} skjærer de også hverandre når ${join(outside.map((x) => `x = ${formatNumber(x, d)}`))}.`;
+    main += ` Utenfor x fra ${ex(a)} til ${ex(b)} skjærer de ${xs.length ? 'også ' : ''}hverandre når ${join(outside.map((x) => `x = ${formatNumber(x, d)}`))}.`;
   }
   return {
     main,
     examples: ['Jeg har tegnet linjen y = ' + fk + ' og funnet skjæringspunktene med grafen i GeoGebra.'],
+  };
+}
+
+// f(x) = g(x) for an expression with x typed in question 3 (gExpr, echoed as typed): the x-values
+// where the graphs of f and g meet. outside: solutions found outside the default range.
+export function solveForFunctionSentence({ f, g, gExpr, xs, a, b, d, defaultRange = false, outside = [] }) {
+  const when = (list) => join(list.map((x) => `x = ${formatNumber(x, d)}`));
+  let main;
+  if (xs.length === 0) {
+    main = `Grafen til ${f} og grafen til ${g} skjærer ikke hverandre for x fra ${ex(a)} til ${ex(b)}.`;
+  } else {
+    main = defaultRange
+      ? `${rangeLead(a, b)}skjærer grafen til ${f} og grafen til ${g} hverandre når ${when(xs)}.`
+      : `Grafen til ${f} og grafen til ${g} skjærer hverandre når ${when(xs)}.`;
+  }
+  if (defaultRange && outside.length) {
+    main += ` Utenfor x fra ${ex(a)} til ${ex(b)} skjærer de ${xs.length ? 'også ' : ''}hverandre når ${when(outside)}.`;
+  }
+  return {
+    main,
+    examples: [`Jeg har tegnet ${g}(x) = ${gExpr} og funnet skjæringspunktene med grafen til ${f} i GeoGebra.`],
   };
 }
 

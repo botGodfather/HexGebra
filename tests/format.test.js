@@ -13,7 +13,7 @@ import {
   stripFunctionPrefix,
   validateFunctionName,
   formatFixed,
-  isNumberExpression,
+  isNumberExpression, hasVariableX,
   parseDomain,
   echoExpression,
   echoValue,
@@ -232,4 +232,9 @@ test('echoExpression shows a typed expression for a sentence; echoValue picks te
   assert.equal(echoExpression('−1/3'), '-1/3');
   assert.equal(echoValue('π/2'), 'π/2');
   assert.equal(echoValue(1.025), '1,025');
+});
+
+test('hasVariableX finds x on its own, not inside a name', () => {
+  for (const t of ['x', '2x', 'x^2+1', '3·x', 'sin(x)', '(x+1)/2', 'exp(x)']) assert.equal(hasVariableX(t), true, t);
+  for (const t of ['80', 'π/2', 'exp(2)', 'max(1, 2)', 'xy', '']) assert.equal(hasVariableX(t), false, t);
 });

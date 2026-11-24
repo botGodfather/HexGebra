@@ -48,6 +48,13 @@ function freeLabel(base) {
 }
 
 export const OVERWRITE_QUESTION = 'Regnearket har allerede tall i kolonne A/B. Vil du erstatte dem?';
+export const NOT_REPLACED = 'Ingenting ble endret. Tallene i kolonne A/B står som før.';
+export const SHOW_WINDOW_LABEL = 'Vis regresjonsvinduet';
+const TRIAL_LIST = 'hexTrialListe';
+// The model in GeoGebra's Regression enum, and the name its "Regresjonsmodell" list shows (nb).
+const GGB_REGRESSION = { 'lineær': 'LINEAR', eksponentiell: 'GROWTH', andregrad: 'POLY', potens: 'POW' };
+const GGB_MODEL_TEXT = { 'lineær': 'Lineær', eksponentiell: 'Eksponentiell', andregrad: 'Polynom', potens: 'Potens' };
+const windowFailed = (n) => `Klarte ikke å åpne regresjonsvinduet. Marker A1:B${n} i regnearket og velg verktøyet «Regresjonsanalyse».`;
 
 const joinNo = (items) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} og ${items[items.length - 1]}`);
 
@@ -152,7 +159,103 @@ export function createRegressionForm(container, env, formId = 'regresjon') {
     return { rows };
   }
 
-  const form = { run, setRows, getRows, applyPaste, setModel: (v) => { model.value = v; } };
+  const showBtn = el('button', { type: 'button', className: 'secondary-btn', textContent: SHOW_WINDOW_LABEL });
+  showBtn.dataset.action = 'regression-window';
+  const form = { run, showWindow, setRows, getRows, applyPaste, setModel: (v) => { model.value = v; }, lastWindow: null, lastShow: Promise.resolve(false) };
+
+  // Cells A1..Bn this form did not make (typed by hand, or from an opened file) are only replaced
+  // after asking. Resolves false if the student said no (the message is shown) or GeoGebra is not ready.
+  async function mayWriteCells(rows) {
+    try {
+      runTracker.ensureSession();
+      const mine = new Set(runTracker.labelsOf(formId));
+      const targets = regressionCells(rows).map((c) => c.split('=')[0]);
+      if (targets.some((c) => ggb.exists(c) && !mine.has(c)) && !(await askUser({ text: OVERWRITE_QUESTION, yes: 'Erstatt', no: 'Avbryt', danger: true }))) {
+        err.show(NOT_REPLACED);
+        return false;
+      }
+      return true;
+    } catch (e) {
+      console.error(e);
+      err.show('GeoGebra er ikke klar.');
+      return false;
+    }
+  }
+
+  // Writes the rows to A1..Bn as the form's own cells. Call inside safeRun after runTracker.begin.
+  function writeCells(rows) {
+    const cells = regressionCells(rows);
+    for (const c of cells) ggb.cmd(c);
+    runTracker.record(formId, cells.map((c) => c.split('=')[0]));
+  }
+
+  // "Vis regresjonsvinduet": the table into A/B (like "Gjør det i GeoGebra") and GeoGebra's own
+  // two-variable regression window on A1:An / B1:Bn with the model picked. No model function is made.
+  let showing = false;
+  async function showWindow() {
+    if (showing) return false;
+    showing = true;
+    showBtn.disabled = true;
+    try { return await showWindowInner(); } finally { showing = false; showBtn.disabled = false; }
+  }
+
+  async function showWindowInner() {
+    const m = model.value;
+    const auto = m === AUTO;
+    form.lastWindow = null;
+    err.clear();
+    r2Line.textContent = '';
+    const v = validate(m);
+    if (v.error) { err.show(v.error); return false; }
+    const rows = v.rows;
+    if (!(await mayWriteCells(rows))) return false;
+
+    let chosen = m;
+    let summary = '';
+    let noModel = false;
+    const ok = await safeRun(err, () => {
+      ggb.setPerspective('AGS');
+      // The form's list (from "Gjør det i GeoGebra") is emptied first, so runTracker.begin can delete
+      // the old cells without cascading, and then filled from the new cells, so its model follows.
+      const list = runTracker.ownedList(formId);
+      if (list) ggb.cmd(`${list}={}`);
+      runTracker.begin(formId);
+      const failures = ggb.cmdFailureCount();
+      writeCells(rows);
+      if (list) ggb.cmd(regressionList(list, rows.length));
+      if (ggb.cmdFailureCount() !== failures) return false;
+      if (auto) {
+        // The same choice as the automatic model of "Gjør det i GeoGebra", on a temporary list.
+        const tmp = freeLabel(TRIAL_LIST);
+        ggb.cmd(regressionList(tmp, rows.length));
+        if (ggb.cmdFailureCount() !== failures) return false;
+        const results = trialFits(tmp, rows);
+        ggb.del(tmp);
+        chosen = chooseModel(results);
+        if (!chosen) { noModel = true; return false; }
+        summary = r2Summary(results, chosen);
+      }
+      return true;
+    });
+    if (!ok) {
+      if (noModel) err.show(AUTO_FAILED);
+      return false;
+    }
+    if (!(await ggb.openTwoVarAnalysis(rows.length))) {
+      try { ggb.setMode(0); } catch { /* ignore */ }
+      err.show(windowFailed(rows.length));
+      return false;
+    }
+    const regression = GGB_REGRESSION[chosen];
+    const picked = await ggb.selectRegression(regression, 2);
+    try { ggb.setMode(0); } catch { /* ignore */ }
+    const shownName = ggb.regressionOptionText(regression) || GGB_MODEL_TEXT[chosen];
+    r2Line.textContent = [summary, picked ? '' : `Velg «${shownName}» i Regresjonsmodell.`].filter(Boolean).join(' ');
+    form.lastWindow = { model: chosen, regression, picked };
+    return true;
+  }
+  // lastShow: the promise of the last click (the selftests wait for it).
+  showBtn.addEventListener('click', () => { form.lastShow = showWindow(); });
 
   async function run() {
     const m = model.value;
@@ -169,18 +272,7 @@ export function createRegressionForm(container, env, formId = 'regresjon') {
     const wanted = newFunctionName(err, formId, { read: () => ({ kind: 'new' }) }, env.fn.nameField);
     if (wanted === false) return false;
 
-    // Cells A1..Bn this form did not make (typed by hand, or from an opened file) are only replaced
-    // after asking.
-    try {
-      runTracker.ensureSession();
-      const mine = new Set(runTracker.labelsOf(formId));
-      const targets = regressionCells(rows).map((c) => c.split('=')[0]);
-      if (targets.some((c) => ggb.exists(c) && !mine.has(c)) && !(await askUser({ text: OVERWRITE_QUESTION, yes: 'Erstatt', no: 'Avbryt', danger: true }))) return false;
-    } catch (e) {
-      console.error(e);
-      err.show('GeoGebra er ikke klar.');
-      return false;
-    }
+    if (!(await mayWriteCells(rows))) return false;
 
     let out = null;
     let noModel = false;
@@ -194,9 +286,7 @@ export function createRegressionForm(container, env, formId = 'regresjon') {
       applyAxisLabels(FN_ID, { X, Y });
       const failures = ggb.cmdFailureCount();
 
-      const cells = regressionCells(rows);
-      for (const c of cells) ggb.cmd(c);
-      runTracker.record(formId, cells.map((c) => c.split('=')[0]));
+      writeCells(rows);
 
       if (!list) list = freeLabel(LIST_BASE);
       ggb.cmd(regressionList(list, rows.length));
@@ -248,7 +338,7 @@ export function createRegressionForm(container, env, formId = 'regresjon') {
     return true;
   }
 
-  container.append(modelField, table, tableBar, addBtn, pasteField, r2Line);
+  container.append(modelField, table, tableBar, addBtn, showBtn, pasteField, r2Line);
   return form;
 }
 

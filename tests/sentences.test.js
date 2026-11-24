@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  graphSentence, valueAtSentence, solveForSentence, intersectionSentence,
+  graphSentence, valueAtSentence, solveForSentence, solveForFunctionSentence, intersectionSentence,
   extremumSentence, regressionSentence, growthFactorSentence, valueAfterSentence,
   percentChangeSentence, averageRateSentence, instantRateSentence, equationSystemSentence,
   outsideTurningNote, DEFAULT_RANGE_NOTE,
@@ -247,10 +247,20 @@ test('solutions outside the default range are included (round 2 review 3)', () =
   assert.equal(solveForSentence({ name: 'f', k: 4, xs: [2], outside: [-2], a: 0, b: 10, d: 2, defaultRange: true, X: 'tid', Y: 'pris' }).main,
     'For x fra 0 til 10 skjærer grafen til f og linjen y = 4 hverandre når x = 2. Utenfor x fra 0 til 10 skjærer de også hverandre når x = -2.');
   assert.equal(solveForSentence({ name: 'f', k: 4, xs: [], outside: [-2, 12], a: 0, b: 10, d: 2, defaultRange: true }).main,
-    'Grafen til f og linjen y = 4 skjærer ikke hverandre for x fra 0 til 10. Utenfor x fra 0 til 10 skjærer de også hverandre når x = -2 og x = 12.');
+    'Grafen til f og linjen y = 4 skjærer ikke hverandre for x fra 0 til 10. Utenfor x fra 0 til 10 skjærer de hverandre når x = -2 og x = 12.');
   assert.equal(intersectionSentence({ f: 'f', g: 'g', points: [{ x: 2, y: 4 }], outside: [{ x: -2, y: 4 }], a: 0, b: 10, d: 2, defaultRange: true, X: 'tid', Y: 'pris' }).main,
     'For x fra 0 til 10 er skjæringspunktet mellom f og g (2, 4). Utenfor x fra 0 til 10 er det også skjæringspunkt i (-2, 4).');
   assert.equal(outsideTurningNote([{ x: -1, y: 2, kind: 'max' }, { x: 12, y: -3, kind: 'min' }], 2),
     'Det finnes også et toppunkt utenfor 0–10: (-1, 2). Det finnes også et bunnpunkt utenfor 0–10: (12, -3).');
   assert.equal(DEFAULT_RANGE_NOTE, 'Oppgaven ga ingen start og slutt, så jeg har bare sett på x fra 0 til 10. Det kan finnes flere svar utenfor.');
+});
+
+test('question 3 with an expression in x: f(x) = g(x) (tilbakemelding 3)', () => {
+  assert.equal(solveForFunctionSentence({ f: 'f', g: 'g', gExpr: 'x', xs: [3], a: 1, b: 5, d: 2 }).main,
+    'Grafen til f og grafen til g skjærer hverandre når x = 3.');
+  const r = solveForFunctionSentence({ f: 'f', g: 'g', gExpr: '2·x', xs: [], outside: [-1], a: 0, b: 10, d: 2, defaultRange: true });
+  assert.equal(r.main, 'Grafen til f og grafen til g skjærer ikke hverandre for x fra 0 til 10. Utenfor x fra 0 til 10 skjærer de hverandre når x = -1.');
+  assert.deepEqual(r.examples, ['Jeg har tegnet g(x) = 2·x og funnet skjæringspunktene med grafen til f i GeoGebra.']);
+  assert.equal(solveForFunctionSentence({ f: 'K', g: 'g', gExpr: 'x', xs: [1, 2], outside: [-4], a: 0, b: 10, d: 2, defaultRange: true }).main,
+    'For x fra 0 til 10 skjærer grafen til K og grafen til g hverandre når x = 1 og x = 2. Utenfor x fra 0 til 10 skjærer de også hverandre når x = -4.');
 });
