@@ -1,0 +1,34 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  defineFunction, pointOnGraph, horizontalLine, intersect, extremum, zoom,
+  viewBox, regressionCells, regressionList, fit,
+} from '../src/lib/commands.js';
+
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
+
+test('defineFunction', () => {
+  assert.equal(defineFunction('f', '-0.5x^2+12x+20', 0, 24), 'f(x)=Function(-0.5x^2+12x+20, 0, 24)');
+  assert.equal(defineFunction('f', '2x+1'), 'f(x)=2x+1');
+});
+test('simple builders', () => {
+  assert.equal(pointOnGraph('A', 'f', 5), 'A=(5, f(5))');
+  assert.equal(horizontalLine('h', 80), 'h: y = 80');
+  assert.equal(intersect('f', 'g', 0, 24), 'Intersect(f, g, 0, 24)');
+  assert.equal(extremum('f', 0, 24), 'Extremum(f, 0, 24)');
+  assert.equal(zoom(-1, 11, -10, 110), 'ZoomIn(-1, -10, 11, 110)');
+});
+test('viewBox adds 10 % padding', () => {
+  const v = viewBox(0, 10, [0, 100]);
+  near(v.xmin, -1); near(v.xmax, 11); near(v.ymin, -10); near(v.ymax, 110);
+});
+test('regression', () => {
+  assert.deepEqual(regressionCells([[0, 12], [1, 15.5]]), ['A1=0', 'B1=12', 'A2=1', 'B2=15.5']);
+  assert.equal(regressionList('liste1', 2), 'liste1={(A1, B1), (A2, B2)}');
+});
+test('fit', () => {
+  assert.equal(fit('f', 'liste1', 'eksponentiell'), 'f(x)=FitGrowth(liste1)');
+  assert.equal(fit('f', 'liste1', 'lineær'), 'f(x)=FitLine(liste1)');
+  assert.equal(fit('f', 'liste1', 'andregrad'), 'f(x)=FitPoly(liste1, 2)');
+  assert.equal(fit('f', 'liste1', 'potens'), 'f(x)=FitPow(liste1)');
+});

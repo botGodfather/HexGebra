@@ -1,0 +1,60 @@
+// GeoGebra command builders. Inputs are already normalised.
+
+export function defineFunction(name, expr, a, b) {
+  if (a === undefined || b === undefined) return `${name}(x)=${expr}`;
+  return `${name}(x)=Function(${expr}, ${a}, ${b})`;
+}
+
+export function pointOnGraph(label, fname, x0) {
+  return `${label}=(${x0}, ${fname}(${x0}))`;
+}
+
+export function horizontalLine(label, k) {
+  return `${label}: y = ${k}`;
+}
+
+export function intersect(f, g, a, b) {
+  return `Intersect(${f}, ${g}, ${a}, ${b})`;
+}
+
+export function extremum(f, a, b) {
+  return `Extremum(${f}, ${a}, ${b})`;
+}
+
+export function zoom(xmin, xmax, ymin, ymax) {
+  return `ZoomIn(${xmin}, ${ymin}, ${xmax}, ${ymax})`;
+}
+
+// View box with 10 % padding around [a, b] and the given y-values.
+export function viewBox(a, b, ys) {
+  const ymin = Math.min(...ys);
+  const ymax = Math.max(...ys);
+  const px = (b - a) * 0.1;
+  const py = (ymax - ymin) * 0.1;
+  return { xmin: a - px, xmax: b + px, ymin: ymin - py, ymax: ymax + py };
+}
+
+export function regressionCells(rows) {
+  const cells = [];
+  rows.forEach(([x, y], i) => {
+    cells.push(`A${i + 1}=${x}`, `B${i + 1}=${y}`);
+  });
+  return cells;
+}
+
+export function regressionList(label, n) {
+  const pts = [];
+  for (let i = 1; i <= n; i++) pts.push(`(A${i}, B${i})`);
+  return `${label}={${pts.join(', ')}}`;
+}
+
+export function fit(name, list, model) {
+  const body = {
+    'lineær': `FitLine(${list})`,
+    eksponentiell: `FitGrowth(${list})`,
+    andregrad: `FitPoly(${list}, 2)`,
+    potens: `FitPow(${list})`,
+  }[model];
+  if (!body) throw new Error(`Ukjent modell: ${model}`);
+  return `${name}(x)=${body}`;
+}
