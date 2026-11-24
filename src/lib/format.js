@@ -25,6 +25,22 @@ export function formatExact(n) {
   return formatNumber(n, 10);
 }
 
+// A typed number expression (e.g. "π/2", "2*pi", "1/3") as it is echoed in a sentence: trimmed,
+// unicode minus and typed pi normalised, * and × shown as ·. A decimal comma stays as typed.
+export function echoExpression(text) {
+  return String(text)
+    .trim()
+    .replace(/−/g, '-')
+    .replace(/\s*[*×·]\s*/g, '·')
+    .replace(TYPED_PI, 'π');
+}
+
+// A value the student typed, for a sentence: a string (the echo of a typed expression) as it is, a
+// number exactly (formatExact).
+export function echoValue(v) {
+  return typeof v === 'string' ? v : formatExact(v);
+}
+
 // Parse user input in Norwegian or English notation. Returns NaN if invalid.
 export function parseNumber(s) {
   const cleaned = String(s)

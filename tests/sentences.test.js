@@ -4,6 +4,7 @@ import {
   graphSentence, valueAtSentence, solveForSentence, intersectionSentence,
   extremumSentence, regressionSentence, growthFactorSentence, valueAfterSentence,
   percentChangeSentence, averageRateSentence, instantRateSentence, equationSystemSentence,
+  outsideTurningNote, DEFAULT_RANGE_NOTE,
 } from '../src/lib/sentences.js';
 
 const X = 'antall timer etter kl. 06';
@@ -232,4 +233,24 @@ test('the default range 0 to 10 is said in the sentence', () => {
   const many = { tops: [{ x: 1, y: 2 }, { x: 3, y: 4 }], bottoms: [], maxAtEnd: null, minAtEnd: null };
   assert.equal(extremumSentence({ name: 'f', result: many, a: 0, b: 10, d: 2, defaultRange: true }).main,
     'For x fra 0 til 10 er toppunktene (1, 2) og (3, 4).');
+});
+
+test('typed expressions are echoed as typed (round 2 review 1)', () => {
+  assert.equal(valueAtSentence({ name: 'f', x: 'π/2', y: 1, d: 2 }).main, 'f(π/2) = 1.');
+  assert.equal(solveForSentence({ name: 'f', k: '1/3', xs: [0.5774], d: 2 }).main,
+    'Grafen til f og linjen y = 1/3 skjærer hverandre når x = 0,58.');
+  assert.ok(averageRateSentence({ x1: '2·π', x2: 'π', v: 1, d: 2 }).main.startsWith('Den gjennomsnittlige vekstfarten fra x = 2·π til x = π er 1.'));
+  assert.ok(instantRateSentence({ x0: 'sqrt(2)', v: 1, d: 2 }).main.startsWith('Den momentane vekstfarten når x = sqrt(2) er 1.'));
+});
+
+test('solutions outside the default range are included (round 2 review 3)', () => {
+  assert.equal(solveForSentence({ name: 'f', k: 4, xs: [2], outside: [-2], a: 0, b: 10, d: 2, defaultRange: true, X: 'tid', Y: 'pris' }).main,
+    'For x fra 0 til 10 skjærer grafen til f og linjen y = 4 hverandre når x = 2. Utenfor x fra 0 til 10 skjærer de også hverandre når x = -2.');
+  assert.equal(solveForSentence({ name: 'f', k: 4, xs: [], outside: [-2, 12], a: 0, b: 10, d: 2, defaultRange: true }).main,
+    'Grafen til f og linjen y = 4 skjærer ikke hverandre for x fra 0 til 10. Utenfor x fra 0 til 10 skjærer de også hverandre når x = -2 og x = 12.');
+  assert.equal(intersectionSentence({ f: 'f', g: 'g', points: [{ x: 2, y: 4 }], outside: [{ x: -2, y: 4 }], a: 0, b: 10, d: 2, defaultRange: true, X: 'tid', Y: 'pris' }).main,
+    'For x fra 0 til 10 er skjæringspunktet mellom f og g (2, 4). Utenfor x fra 0 til 10 er det også skjæringspunkt i (-2, 4).');
+  assert.equal(outsideTurningNote([{ x: -1, y: 2, kind: 'max' }, { x: 12, y: -3, kind: 'min' }], 2),
+    'Det finnes også et toppunkt utenfor 0–10: (-1, 2). Det finnes også et bunnpunkt utenfor 0–10: (12, -3).');
+  assert.equal(DEFAULT_RANGE_NOTE, 'Oppgaven ga ingen start og slutt, så jeg har bare sett på x fra 0 til 10. Det kan finnes flere svar utenfor.');
 });

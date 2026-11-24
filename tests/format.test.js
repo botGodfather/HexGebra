@@ -15,6 +15,8 @@ import {
   formatFixed,
   isNumberExpression,
   parseDomain,
+  echoExpression,
+  echoValue,
 } from '../src/lib/format.js';
 
 test('formatNumber', () => {
@@ -220,4 +222,14 @@ test('parsePastedTableDetailed takes a number reader for symbol input', () => {
   const read = (t) => (t === 'π' ? Math.PI : parseNumber(t));
   assert.deepEqual(parsePastedTableDetailed('π\t2\n1\t3', read), { rows: [[Math.PI, 2], [1, 3]], skipped: [] });
   assert.deepEqual(parsePastedTableDetailed('π\t2\n1\t3').rows, [[1, 3]]);
+});
+
+test('echoExpression shows a typed expression for a sentence; echoValue picks text or exact number', () => {
+  assert.equal(echoExpression(' π/2 '), 'π/2');
+  assert.equal(echoExpression('2*pi'), '2·π');
+  assert.equal(echoExpression('2 * π'), '2·π');
+  assert.equal(echoExpression('1,5×sqrt(2)'), '1,5·sqrt(2)');
+  assert.equal(echoExpression('−1/3'), '-1/3');
+  assert.equal(echoValue('π/2'), 'π/2');
+  assert.equal(echoValue(1.025), '1,025');
 });

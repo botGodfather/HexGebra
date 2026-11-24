@@ -1,14 +1,15 @@
 // Norwegian answer sentences. Each returns { main, examples }.
 // Values the student typed (x, k, a, b, p, start, factor, n, from, to) are echoed exactly with
 // formatExact. Only computed results are rounded to the decimals setting `d`.
-import { formatNumber, formatExact, formatFixed } from './format.js';
+import { formatNumber, formatFixed, echoValue } from './format.js';
 import { changeWord } from './rates.js';
 
 const join = (items) =>
   items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} og ${items[items.length - 1]}`;
 
 const pt = (p, d) => `(${formatNumber(p.x, d)}, ${formatNumber(p.y, d)})`;
-const ex = formatExact;
+// Typed values: a number is echoed exactly, a string (a typed expression such as "π/2") as it is.
+const ex = echoValue;
 
 // "Her er x … og f(x) …." with whichever labels were given (empty string if none).
 function hereSentence(name, X, Y) {
@@ -37,7 +38,8 @@ export function valueAtSentence({ name, x, y, d, X, Y }) {
 // range was used (there may be more results outside it).
 const rangeLead = (a, b) => `For x fra ${ex(a)} til ${ex(b)} `;
 
-export function solveForSentence({ name, k, xs, a, b, d, X, Y, defaultRange = false }) {
+// outside: solutions found outside the default range (only with defaultRange).
+export function solveForSentence({ name, k, xs, a, b, d, X, Y, defaultRange = false, outside = [] }) {
   const fk = ex(k);
   let main;
   if (xs.length === 0) {
@@ -47,7 +49,10 @@ export function solveForSentence({ name, k, xs, a, b, d, X, Y, defaultRange = fa
     main = defaultRange
       ? `${rangeLead(a, b)}skjærer grafen til ${name} og linjen y = ${fk} hverandre når ${when}.`
       : `Grafen til ${name} og linjen y = ${fk} skjærer hverandre når ${when}.`;
-    if (xs.length === 1 && X && Y) main += ` Det betyr at ${Y} er ${fk} når ${X} er ${formatNumber(xs[0], d)}.`;
+    if (xs.length === 1 && !outside.length && X && Y) main += ` Det betyr at ${Y} er ${fk} når ${X} er ${formatNumber(xs[0], d)}.`;
+  }
+  if (defaultRange && outside.length) {
+    main += ` Utenfor x fra ${ex(a)} til ${ex(b)} skjærer de også hverandre når ${join(outside.map((x) => `x = ${formatNumber(x, d)}`))}.`;
   }
   return {
     main,
@@ -55,7 +60,18 @@ export function solveForSentence({ name, k, xs, a, b, d, X, Y, defaultRange = fa
   };
 }
 
-export function intersectionSentence({ f, g, points, a, b, d, X, Y, defaultRange = false }) {
+// outside: intersection points found outside the default range (only with defaultRange).
+export function intersectionSentence({ f, g, points, a, b, d, X, Y, defaultRange = false, outside = [] }) {
+  // The "Det betyr at ..." context is only for a single answer.
+  const ctx = defaultRange && outside.length ? {} : { X, Y };
+  const r = intersectionMain({ f, g, points, a, b, d, ...ctx, defaultRange });
+  if (defaultRange && outside.length) {
+    r.main += ` Utenfor x fra ${ex(a)} til ${ex(b)} er det også skjæringspunkt i ${join(outside.map((p) => pt(p, d)))}.`;
+  }
+  return r;
+}
+
+function intersectionMain({ f, g, points, a, b, d, X, Y, defaultRange }) {
   const examples = ['Jeg har brukt verktøyet «Skjæring mellom to objekt» i GeoGebra.'];
   if (points.length === 0) {
     return { main: `Ingen skjæringspunkt mellom ${f} og ${g} for x fra ${ex(a)} til ${ex(b)}.`, examples };
@@ -221,4 +237,12 @@ export function equationSystemSentence({ x, y, d, xName, yName }) {
     main,
     examples: ['Jeg har skrevet inn begge likningene i GeoGebra og funnet skjæringspunktet mellom linjene.'],
   };
+}
+
+// The note shown whenever the default range 0 to 10 was used for an interval question.
+export const DEFAULT_RANGE_NOTE = 'Oppgaven ga ingen start og slutt, så jeg har bare sett på x fra 0 til 10. Det kan finnes flere svar utenfor.';
+
+// Turning points outside the default range: "Det finnes også et toppunkt utenfor 0–10: (-1, 2)."
+export function outsideTurningNote(points, d, lo = 0, hi = 10) {
+  return points.map((p) => `Det finnes også et ${p.kind === 'max' ? 'toppunkt' : 'bunnpunkt'} utenfor ${ex(lo)}–${ex(hi)}: ${pt(p, d)}.`).join(' ');
 }
