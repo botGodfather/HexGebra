@@ -17,7 +17,7 @@ export function resolveFunction(formId, combo, a, b) {
   if (r.kind === 'existing') return r.name;
   let name = runTracker.ownedFunction(formId);
   if (!name || !ggb.exists(name)) name = nextFunctionName(ggb.functionNames());
-  ggb.cmd(defineFunction(name, normalizeExpression(r.expr), a, b));
+  if (!ggb.cmd(defineFunction(name, normalizeExpression(r.expr), a, b))) throw new Error('GeoGebra avviste funksjonen');
   runTracker.setOwnedFunction(formId, name);
   return name;
 }
