@@ -3,7 +3,7 @@ import * as ggb from './ggb.js';
 import { getDecimals } from './settings.js';
 import * as runTracker from './runTracker.js';
 import {
-  parseNumber, stripFunctionPrefix, validateFunctionName, isNumberExpression, normalizeExpression,
+  parseNumber, stripFunctionPrefix, validateFunctionName, isNumberExpression, normalizeExpression, echoExpression,
 } from '../lib/format.js';
 import { SYMBOLS, insertSymbol } from '../lib/symbols.js';
 
@@ -62,9 +62,17 @@ export function symbolBar(fallback) {
 // A number typed in a field: a plain number ("1,5"), or a number expression with symbols ("π/2",
 // "sqrt(2)", "5%") worked out by GeoGebra. NaN if it is neither (or GeoGebra is not ready).
 export function readNumberText(text) {
+  return readNumberInput(text).value;
+}
+
+// { value, shown }: the full-precision value for GeoGebra, and what a sentence echoes: the number
+// itself for a plain number, the typed expression (echoExpression) otherwise.
+export function readNumberInput(text) {
   const n = parseNumber(text);
-  if (Number.isFinite(n) || !isNumberExpression(text)) return n;
-  try { return ggb.evalNumber(normalizeExpression(text)); } catch { return NaN; }
+  if (Number.isFinite(n) || !isNumberExpression(text)) return { value: n, shown: n };
+  let value = NaN;
+  try { value = ggb.evalNumber(normalizeExpression(text)); } catch { value = NaN; }
+  return { value, shown: echoExpression(text) };
 }
 
 export function functionCombo(id, label, hint = FUNCTION_HINT) {
@@ -108,6 +116,8 @@ export function numberField(id, label, defaultValue, { math = false, key } = {})
     input,
     isEmpty() { return input.value.trim() === ''; },
     read() { return math ? readNumberText(input.value) : parseNumber(input.value); },
+    // { value, shown } (see readNumberInput); shown is what a sentence echoes.
+    readEcho() { return math ? readNumberInput(input.value) : { value: parseNumber(input.value), shown: parseNumber(input.value) }; },
   };
 }
 
@@ -166,6 +176,15 @@ export function functionNameField(id, label = 'Navn på funksjonen', key = 'name
   };
 }
 
+// Who owns a function, for the message when its name is wanted by another owner. The function section
+// and the regression share one "Navn på funksjonen" field, so this conflict has to be explained.
+const OWNER_TEXT = {
+  funksjon: 'funksjonen i del 1',
+  regresjon: 'modellen fra regresjonen (spørsmål 8)',
+  'skjaering-g': 'g i spørsmål 7',
+  vekst: 'grafen i spørsmål 9',
+};
+
 // Checks a name typed for formId's new function before anything is changed. Returns null if it can
 // be used (or is empty), else the message to show: an invalid name, or one an object the form does
 // not own already has.
@@ -174,7 +193,11 @@ export function checkFunctionName(formId, name) {
   const bad = validateFunctionName(name);
   if (bad) return bad;
   runTracker.ensureSession();
-  if (ggb.exists(name) && runTracker.ownedFunction(formId) !== name) return `Navnet ${name} er allerede i bruk.`;
+  if (ggb.exists(name) && runTracker.ownedFunction(formId) !== name) {
+    const owner = runTracker.ownerOfFunction(name);
+    if (owner && OWNER_TEXT[owner]) return `${name} er allerede brukt av ${OWNER_TEXT[owner]}.`;
+    return `Navnet ${name} er allerede i bruk.`;
+  }
   return null;
 }
 
@@ -195,8 +218,9 @@ export function sentenceBox() {
   return {
     el,
     clear() { el.replaceChildren(); },
-    show({ main, examples }) {
-      el.replaceChildren(row(main));
+    // mains: several answers, each in its own row with its own Kopier button (instead of main).
+    show({ main, mains, examples }) {
+      el.replaceChildren(...(mains || [main]).map(row));
       if (examples && examples.length) {
         el.append(h('div', { className: 'examples-title', textContent: 'Flere formuleringer' }));
         for (const ex of examples) el.append(row(ex));

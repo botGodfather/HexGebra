@@ -243,7 +243,7 @@ export function createRegressionForm(container, env, formId = 'regresjon') {
     await new Promise((r) => setTimeout(r, 300));
     scrollSpreadsheetToA1();
     r2Line.textContent = out.summary;
-    env.show(regressionSentence({ expr: out.expr, name: out.name, model: out.model, X, Y, r2: out.r2, bestR2: out.bestR2 }));
+    env.show(regressionSentence({ expr: out.expr, name: out.name, model: out.model, X, Y, r2: out.r2, bestR2: out.bestR2 }), [out.name]);
     return true;
   }
 

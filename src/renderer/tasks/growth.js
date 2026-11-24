@@ -163,8 +163,9 @@ export function createGrowthForm(container, env, formId = 'vekst') {
       if (r.error) errors.push(r.error); else sentences.push(r.sentence);
     }
     if (sentences.length) {
+      // Each section's answer in its own row, so each can be copied on its own.
       env.show({
-        main: sentences.map((s) => s.main).join(' '),
+        mains: sentences.map((s) => s.main),
         examples: [...new Set(sentences.flatMap((s) => s.examples))],
       });
     } else {

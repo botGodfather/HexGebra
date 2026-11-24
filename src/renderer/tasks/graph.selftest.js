@@ -42,7 +42,17 @@ registerCases('graph', [
     run: () => withPanel(async (t) => {
       if (!(await t.run('losning', { fn: 'x^2', k: '4' }))) throw new Error('run failed: ' + t.error());
       if (ggb.value('f(-20)') !== 400) throw new Error('f not defined outside 0..10');
-      if (t.sentence() !== 'For x fra 0 til 10 skjærer grafen til f og linjen y = 4 hverandre når x = 2.') throw new Error('sentence: ' + t.sentence());
+      // Review 3: the solution outside 0..10 is found and named, and the note says what was looked at.
+      const want = 'For x fra 0 til 10 skjærer grafen til f og linjen y = 4 hverandre når x = 2. Utenfor x fra 0 til 10 skjærer de også hverandre når x = -2.';
+      if (t.sentence() !== want) throw new Error('sentence: ' + t.sentence());
+      if (!t.errorShown() || t.error() !== 'Oppgaven ga ingen start og slutt, så jeg har bare sett på x fra 0 til 10. Det kan finnes flere svar utenfor.') throw new Error('note: ' + t.error());
+      if (ggb.getApplet().getAllObjectNames('point').length !== 1) throw new Error('search points left: ' + ggb.allNames());
+      // With a start and end there is no note and no search outside.
+      t.fill({ a: '0', b: '10' });
+      if (!(await t.click())) throw new Error('run with a domain failed');
+      if (t.errorShown()) throw new Error('note with a domain: ' + t.error());
+      if (t.sentence().includes('-2')) throw new Error('searched outside the domain: ' + t.sentence());
+      t.fill({ a: '', b: '' });
       // Only one end filled in is refused before anything changes.
       const before = ggb.getBase64();
       t.set('a', '0');
@@ -212,6 +222,18 @@ registerCases('graph', [
       t.fill({ fn: 'x^2 - 5', a: '-5', b: '5' });
       if (!(await t.click())) throw new Error('fourth run failed');
       if (JSON.stringify(ggb.axesAtEdge()) !== '{"x":false,"y":false}') throw new Error('edges: ' + JSON.stringify(ggb.axesAtEdge()));
+    }),
+  },
+  {
+    name: 'typed expressions are echoed as typed: f(π/2), y = 1/3 (review 1)',
+    run: () => withPanel(async (t) => {
+      if (!(await t.run('verdi', { fn: 'sin(x)', x: 'π/2' }))) throw new Error('run failed: ' + t.error());
+      if (!t.sentence().startsWith('f(π/2) = 1.')) throw new Error('sentence: ' + t.sentence());
+      near(ggb.xy('P').x, Math.PI / 2, 1e-12, 'x of P');
+      if (!(await t.run('losning', { fn: 'x', a: '0', b: '1', k: '1/3' }))) throw new Error('run failed: ' + t.error());
+      if (!t.sentence().includes('linjen y = 1/3') || !t.sentence().includes('x = 0,33')) throw new Error('sentence: ' + t.sentence());
+      if (!(await t.run('verdi', { a: '', b: '', x: '2*pi' }))) throw new Error('run failed: ' + t.error());
+      if (!t.sentence().startsWith('f(2·π) =')) throw new Error('sentence: ' + t.sentence());
     }),
   },
 ]);

@@ -51,6 +51,30 @@ registerCases('panel', [
     }),
   },
   {
+    name: 'a remembered answer is dropped when the function changes (review 2)',
+    run: () => withPanel(async (t) => {
+      if (!(await t.run('snittvekst', { fn: 'x^2', x1: '1', x2: '3' }))) throw new Error('Q5 failed');
+      t.set('fn', 'x^3');
+      if (!(await t.run('ekstrem'))) throw new Error('Q4 failed: ' + t.error());
+      t.pick('snittvekst');
+      if (t.sentence() !== '') throw new Error('stale sentence shown: ' + t.sentence());
+      // Typing in section 1 also drops the remembered answers.
+      if (!(await t.run('verdi', { x: '2' }))) throw new Error('Q2 failed');
+      t.pick('tegn');
+      const fn = t.field('fn');
+      fn.value = 'x^4';
+      fn.dispatchEvent(new Event('input', { bubbles: true }));
+      t.pick('verdi');
+      if (t.sentence() !== '') throw new Error('stale sentence after typing: ' + t.sentence());
+      // An unchanged function keeps its answer.
+      if (!(await t.run('verdi'))) throw new Error('Q2 rerun failed');
+      const s = t.sentence();
+      t.pick('ekstrem');
+      t.pick('verdi');
+      if (t.sentence() !== s) throw new Error('answer lost: ' + t.sentence());
+    }),
+  },
+  {
     name: 'π from the symbol bar: f(x) = π*x^2 gives f(1) = π (round 2 C)',
     run: () => withPanel(async (t) => {
       t.pick('verdi');

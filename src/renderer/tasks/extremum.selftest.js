@@ -38,6 +38,16 @@ registerCases('extremum', [
     }),
   },
   {
+    name: 'default range: a turning point outside 0 to 10 is named in the note (review 3)',
+    run: () => withPanel(async (t) => {
+      if (!(await t.run('ekstrem', { fn: 'x^3 - 3x' }))) throw new Error('run failed: ' + t.error());
+      if (!t.sentence().startsWith('For x fra 0 til 10 er bunnpunktet (1, -2).')) throw new Error('sentence: ' + t.sentence());
+      const want = 'Oppgaven ga ingen start og slutt, så jeg har bare sett på x fra 0 til 10. Det kan finnes flere svar utenfor. Det finnes også et toppunkt utenfor 0–10: (-1, 2).';
+      if (t.error() !== want) throw new Error('note: ' + t.error());
+      if (ggb.getApplet().getAllObjectNames('point').some((n) => Math.abs(ggb.xy(n).x + 1) < 1e-6)) throw new Error('search point left');
+    }),
+  },
+  {
     name: 'existing function narrower than the range: no NaN (I4)',
     run: () => withPanel(async (t) => {
       if (!ggb.cmd('k(x)=Function(x^2, 0, 10)')) throw new Error('could not define k');

@@ -344,8 +344,9 @@ registerCases('regression', [
         for (const k of ['fn', 'a', 'b']) if (!t.t.field(k).disabled) throw new Error(k + ' enabled');
         for (const k of ['name', 'X', 'Y']) if (t.t.field(k).disabled) throw new Error(k + ' disabled');
         const note = fs.querySelector('.inactive-note');
-        if (note.hidden || note.textContent !== 'Ikke i bruk for dette spørsmålet') throw new Error('note: ' + note.textContent);
+        if (note.hidden || note.textContent !== 'Bare navn og aksenavn brukes for dette spørsmålet') throw new Error('note: ' + note.textContent);
         t.t.pick('vekst');
+        if (note.hidden || note.textContent !== 'Ikke i bruk for dette spørsmålet') throw new Error('note for vekst: ' + note.textContent);
         for (const k of ['fn', 'name', 'X']) if (!t.t.field(k).disabled) throw new Error(k + ' enabled for vekst');
         t.t.pick('tegn');
         for (const k of ['fn', 'name', 'a', 'X']) if (t.t.field(k).disabled) throw new Error(k + ' disabled for tegn');
@@ -378,6 +379,23 @@ registerCases('regression', [
         t.form.setModel('lineær');
         if (!(await t.form.run())) throw new Error('run failed: ' + errorText(t.host));
         if (Math.abs(ggb.value('B3') - 2 * Math.PI) > 1e-9) throw new Error('B3 = ' + ggb.value('B3'));
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'a name used by the function in section 1 is explained (review 4)',
+    async run() {
+      const t = await setup();
+      try {
+        if (!(await t.t.run('verdi', { fn: 'x^2', x: '2', name: 'K' }))) throw new Error('value run failed: ' + errorText(t.host));
+        t.form.setRows([[0, 3], [1, 5], [2, 7]]);
+        if (await t.form.run()) throw new Error('regression took K');
+        if (errorText(t.host) !== 'K er allerede brukt av funksjonen i del 1.') throw new Error('message: ' + errorText(t.host));
+        t.t.set('name', 'M');
+        if (!(await t.form.run())) throw new Error('regression with M failed: ' + errorText(t.host));
+        t.t.set('fn', 'x^3');
+        if (await t.t.run('verdi')) throw new Error('function took M');
+        if (errorText(t.host) !== 'M er allerede brukt av modellen fra regresjonen (spørsmål 8).') throw new Error('message: ' + errorText(t.host));
       } finally { t.done(); }
     },
   },

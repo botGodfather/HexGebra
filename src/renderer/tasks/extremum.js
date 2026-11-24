@@ -3,9 +3,9 @@
 import * as ggb from '../ggb.js';
 import { registerQuestion } from '../tasks.js';
 import { extremum, pointOnGraph } from '../../lib/commands.js';
-import { extremumSentence } from '../../lib/sentences.js';
+import { extremumSentence, outsideTurningNote } from '../../lib/sentences.js';
 import { classifyExtremes, turningKind } from '../../lib/extremes.js';
-import { runFunctionQuestion, viewFunctions, freeLabel } from './graph.js';
+import { runFunctionQuestion, viewFunctions, freeLabel, searchOutside } from './graph.js';
 
 const H = 1e-4;
 
@@ -17,7 +17,9 @@ registerQuestion({
   create(body, env) {
     const q = {
       lastResult: null,
+      lastOutside: null,
       run: () => runFunctionQuestion(env, 'ekstrem', {
+        interval: true,
         act({ name, fn, d, created }) {
           const { lo: a, hi: b, isDefault } = fn.domain;
           viewFunctions([name], a, b);
@@ -47,9 +49,15 @@ registerQuestion({
             created.push(label);
           }
           q.lastResult = result;
-          const note = Number.isFinite(fa) && Number.isFinite(fb)
-            ? null
-            : 'Funksjonen er ikke definert i hele intervallet, så endepunktene er ikke tatt med.';
+          // With the default range, turning points outside 0..10 are mentioned in the note.
+          const outside = !isDefault ? [] : searchOutside((u, v) => extremum(name, u, v), a, b)
+            .map((p) => ({ ...p, kind: turningKind(ggb.value(`${name}(${p.x - H})`), p.y, ggb.value(`${name}(${p.x + H})`)) }))
+            .filter((p) => p.kind);
+          q.lastOutside = outside;
+          const notes = [];
+          if (!(Number.isFinite(fa) && Number.isFinite(fb))) notes.push('Funksjonen er ikke definert i hele intervallet, så endepunktene er ikke tatt med.');
+          if (outside.length) notes.push(outsideTurningNote(outside, d, a, b));
+          const note = notes.join(' ');
           return { note, sentence: extremumSentence({ name, result, a, b, d, X: fn.X, Y: fn.Y, defaultRange: isDefault }) };
         },
       }),

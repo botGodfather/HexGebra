@@ -5,7 +5,7 @@ import { registerQuestion } from '../tasks.js';
 import { functionCombo, functionNameField } from '../ui.js';
 import { intersect } from '../../lib/commands.js';
 import { intersectionSentence } from '../../lib/sentences.js';
-import { runFunctionQuestion, resolveFunction, newFunctionName, viewFunctions } from './graph.js';
+import { runFunctionQuestion, resolveFunction, newFunctionName, viewFunctions, searchOutside } from './graph.js';
 
 export const G_ID = 'skjaering-g';
 
@@ -21,7 +21,9 @@ registerQuestion({
     body.append(gCombo.el, gName.el);
     const q = {
       lastPoints: null,
+      lastOutside: null,
       run: () => runFunctionQuestion(env, 'skjaering', {
+        interval: true,
         prepare(fn, fWanted) {
           if (gCombo.isEmpty()) { env.err.show('Skriv inn den andre funksjonen i «g(x) =».'); return false; }
           const gWanted = newFunctionName(env.err, G_ID, gCombo, gName);
@@ -41,7 +43,12 @@ registerQuestion({
           }
           points.sort((p, r) => p.x - r.x);
           q.lastPoints = points;
-          return { sentence: intersectionSentence({ f, g, points, a: lo, b: hi, d, X: fn.X, Y: fn.Y, defaultRange: isDefault }) };
+          const outside = isDefault ? searchOutside((u, v) => intersect(f, g, u, v), lo, hi) : [];
+          q.lastOutside = outside;
+          return {
+            names: [f, g],
+            sentence: intersectionSentence({ f, g, points, outside, a: lo, b: hi, d, X: fn.X, Y: fn.Y, defaultRange: isDefault }),
+          };
         },
       }),
     };

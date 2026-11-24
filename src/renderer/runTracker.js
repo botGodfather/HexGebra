@@ -61,6 +61,11 @@ export function ownedFunction(formId) {
   return n && ggb.isFunction(n) ? n : null;
 }
 export function setOwnedFunction(formId, name) { owned.set(formId, name); }
+// The form id that owns function name (and it still exists as a function), or null.
+export function ownerOfFunction(name) {
+  for (const [formId, n] of owned) if (n === name && ggb.isFunction(n)) return formId;
+  return null;
+}
 
 export function ownedList(formId) {
   const l = lists.get(formId);

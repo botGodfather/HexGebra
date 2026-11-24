@@ -19,11 +19,15 @@ registerCases('growth', [
       if (t.field('factor').value !== '1,025') throw new Error('factor field not filled exactly');
       t.fill({ start: '300', n: '5' });
       if (!(await t.click())) throw new Error('value failed: ' + t.error());
-      if (!t.sentence().includes('Etter 5 perioder er verdien 300 · 1,025^5 = 339,42.')) throw new Error('sentence: ' + t.sentence());
+      if (JSON.stringify(t.texts().slice(0, 2)) !== JSON.stringify(['En økning på 2,5 % gir vekstfaktoren 1 + 2,5/100 = 1,025.', 'Etter 5 perioder er verdien 300 · 1,025^5 = 339,42.'])) {
+        throw new Error('rows: ' + JSON.stringify(t.texts()));
+      }
+      // Review 7: each section's answer has its own Kopier button.
+      if (t.host.querySelectorAll('.panel > .sentences .sentence .copy').length !== 3) throw new Error('copy buttons');
       // A factor the student typed is never overwritten by section 1.
       t.set('factor', '1,1');
       if (!(await t.click())) throw new Error('third run failed: ' + t.error());
-      if (t.field('factor').value !== '1,1' || !t.sentence().includes('300 · 1,1^5')) throw new Error('typed factor overwritten: ' + t.sentence());
+      if (t.field('factor').value !== '1,1' || !t.sentences().includes('300 · 1,1^5')) throw new Error('typed factor overwritten: ' + t.sentences());
     }),
   },
   {
@@ -45,9 +49,9 @@ registerCases('growth', [
     run: () => withPanel(async (t) => {
       const ok = await t.run('vekst', { vX: 'antall år etter 2020', vY: 'verdien på kontoen', start: '300', factor: '1,04', n: '5', from: '200', to: '250' });
       if (!ok) throw new Error('run failed: ' + t.error());
-      const s = t.sentence();
-      if (!s.includes('Når antall år etter 2020 er 5, er verdien på kontoen 300 · 1,04^5 = 365.')) throw new Error('sentence: ' + s);
-      if (!s.includes('Endringen i verdien på kontoen fra 200 til 250 er 50.')) throw new Error('sentence: ' + s);
+      const rows = t.texts();
+      if (rows[0] !== 'Når antall år etter 2020 er 5, er verdien på kontoen 300 · 1,04^5 = 365.') throw new Error('rows: ' + JSON.stringify(rows));
+      if (!rows[1].startsWith('Endringen i verdien på kontoen fra 200 til 250 er 50.')) throw new Error('rows: ' + JSON.stringify(rows));
     }),
   },
   {

@@ -51,6 +51,27 @@ registerCases('rate', [
     }),
   },
   {
+    name: 'no instantaneous rate at a kink: abs(x) at 0 (review 5)',
+    run: () => withPanel(async (t) => {
+      if (!(await t.run('momentan', { fn: 'abs(x)', a: '-5', b: '5', x0: '0' }))) throw new Error('run failed: ' + t.error());
+      if (t.error() !== 'Funksjonen har ingen bestemt momentan vekstfart i x = 0.') throw new Error('note: ' + t.error());
+      if (t.sentence() !== '') throw new Error('sentence: ' + t.sentence());
+      if (ggb.getApplet().getAllObjectNames('line').length !== 0) throw new Error('tangent drawn');
+      t.set('x0', '2');
+      if (!(await t.click())) throw new Error('run at 2 failed');
+      if (!t.sentence().startsWith('Den momentane vekstfarten når x = 2 er 1.')) throw new Error('sentence: ' + t.sentence());
+    }),
+  },
+  {
+    name: 'symbol x-values are echoed as typed (review 1)',
+    run: () => withPanel(async (t) => {
+      if (!(await t.run('snittvekst', { fn: 'x^2', x1: '0', x2: 'π' }))) throw new Error('run failed: ' + t.error());
+      if (!t.sentence().startsWith('Den gjennomsnittlige vekstfarten fra x = 0 til x = π er 3,14.')) throw new Error('sentence: ' + t.sentence());
+      if (!(await t.run('momentan', { x0: 'sqrt(2)' }))) throw new Error('run failed: ' + t.error());
+      if (!t.sentence().startsWith('Den momentane vekstfarten når x = sqrt(2) er 2,83.')) throw new Error('sentence: ' + t.sentence());
+    }),
+  },
+  {
     name: 'instantaneous rate outside the domain is refused (question 6)',
     run: () => withPanel(async (t) => {
       if (!(await t.run('momentan', { fn: 'x^2', a: '0', b: '5', x0: '7' }))) throw new Error('run failed');

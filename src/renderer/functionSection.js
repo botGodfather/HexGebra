@@ -6,6 +6,7 @@ import {
 import { parseDomain } from '../lib/format.js';
 
 export const NOT_IN_USE = 'Ikke i bruk for dette spørsmålet';
+export const NAMES_ONLY = 'Bare navn og aksenavn brukes for dette spørsmålet';
 export const NO_FUNCTION = 'Skriv inn funksjonen i «f(x) =», eller velg en funksjon som finnes.';
 const DOMAIN_HINT = 'Står det ingen start og slutt i oppgaven? La begge stå tomme.';
 
@@ -44,8 +45,11 @@ export function createFunctionSection(prefix) {
       enable(fnParts, mode === 'full');
       enable(nameParts, mode !== 'off');
       note.hidden = mode === 'full';
+      note.textContent = mode === 'names' ? NAMES_ONLY : NOT_IN_USE;
       el.classList.toggle('inactive-section', mode === 'off');
     },
+    // Every input as typed (an answer is only valid for these).
+    signature() { return [...el.querySelectorAll('input')].map((i) => i.value); },
     // The axis names ({X, Y}, empty ones left out).
     names() { return ctx.read(); },
     // Everything questions 1-7 need, or { error }.

@@ -26,7 +26,8 @@ registerCases('intersection', [
     run: () => withPanel(async (t) => {
       if (!(await t.run('verdi', { fn: 'x^2', x: '2' }))) throw new Error('value run failed');
       if (!(await t.run('skjaering', { g: '4' }))) throw new Error('run failed: ' + t.error());
-      if (t.sentence() !== 'For x fra 0 til 10 er skjæringspunktet mellom f og g (2, 4).') throw new Error('sentence: ' + t.sentence());
+      if (t.sentence() !== 'For x fra 0 til 10 er skjæringspunktet mellom f og g (2, 4). Utenfor x fra 0 til 10 er det også skjæringspunkt i (-2, 4).') throw new Error('sentence: ' + t.sentence());
+      if (t.error() !== 'Oppgaven ga ingen start og slutt, så jeg har bare sett på x fra 0 til 10. Det kan finnes flere svar utenfor.') throw new Error('note: ' + t.error());
       if (!ggb.exists('P')) throw new Error('the value question lost its point');
       if (JSON.stringify(ggb.functionNames().sort()) !== '["f","g"]') throw new Error('functions: ' + ggb.functionNames());
     }),

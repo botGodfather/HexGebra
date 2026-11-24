@@ -7,9 +7,9 @@ import {
   numberField, safeRun, checkFunctionName, applyAxisLabels, showView, symbolBar,
 } from '../ui.js';
 import { getDecimals } from '../settings.js';
-import { normalizeExpression, nextFunctionName, formatExact } from '../../lib/format.js';
+import { normalizeExpression, nextFunctionName, echoValue } from '../../lib/format.js';
 import { defineFunction, pointOnGraph, horizontalLine, intersect, viewBox } from '../../lib/commands.js';
-import { graphSentence, valueAtSentence, solveForSentence } from '../../lib/sentences.js';
+import { graphSentence, valueAtSentence, solveForSentence, DEFAULT_RANGE_NOTE } from '../../lib/sentences.js';
 
 // The function section owns the function under this form id (one function for questions 1-7).
 export const FN_ID = 'funksjon';
@@ -84,6 +84,36 @@ export function viewFunctions(names, lo, hi, { extraXs = [], extraYs = [] } = {}
   showView(viewBox(a, b, ys));
 }
 
+// How far the search for answers outside the default range goes, in steps of WIDE_STEP.
+const WIDE = 1000;
+const WIDE_STEP = 50;
+
+// Points GeoGebra finds with cmdFor(u, v) (e.g. an Intersect over [u, v]) on [-1000, lo] and
+// [hi, 1000], in steps of 50, i.e. answers outside the range [lo, hi] that was looked at. The points
+// are deleted again; a command GeoGebra refuses is skipped (not counted as a failure).
+// Returns [{ x, y }] sorted by x, without duplicates.
+export function searchOutside(cmdFor, lo, hi) {
+  const a = ggb.getApplet();
+  const ranges = [];
+  for (let u = -WIDE; u < lo; u += WIDE_STEP) ranges.push([u, Math.min(u + WIDE_STEP, lo)]);
+  for (let u = hi; u < WIDE; u += WIDE_STEP) ranges.push([u, Math.min(u + WIDE_STEP, WIDE)]);
+  const found = [];
+  for (const [u, v] of ranges) {
+    let labels = '';
+    try { labels = a.evalCommandGetLabels(cmdFor(u, v)) || ''; } catch { labels = ''; }
+    for (const l of String(labels).split(',').map((t) => t.trim()).filter(Boolean)) {
+      const x = a.getXcoord(l);
+      const y = a.getYcoord(l);
+      const outside = x < lo - 1e-9 || x > hi + 1e-9;
+      if (a.isDefined(l) && Number.isFinite(x) && Number.isFinite(y) && outside && !found.some((p) => Math.abs(p.x - x) < 1e-6)) {
+        found.push({ x, y });
+      }
+      try { if (a.exists(l)) a.deleteObject(l); } catch { /* ignore */ }
+    }
+  }
+  return found.sort((p, q) => p.x - q.x);
+}
+
 // Runs a question that uses the function from section 1 (questions 1-7):
 // 1. reads section 1 (an error there stops the run) and the question's own fields (prepare(fn) returns
 //    its values, or false after showing why not);
@@ -91,8 +121,12 @@ export function viewFunctions(names, lo, hi, { extraXs = [], extraYs = [] } = {}
 // 3. inside safeRun: deletes the question's own objects from the last run (runTracker.begin), names the
 //    axes, defines or redefines the function (or uses the existing one picked) and calls
 //    act({ name, fn, p, d, created }). act returns { sentence?, note? } or false (the run then fails and
-//    everything is put back). Labels pushed to `created` are owned by the question.
-export async function runFunctionQuestion(env, qid, { prepare, act }) {
+//    everything is put back). Labels pushed to `created` are owned by the question. act may return
+//    `names` (the functions the answer depends on, default the function); the panel drops the
+//    remembered answer when one of them changes.
+// interval: true for questions that look for answers in an interval: with the default range 0 to 10
+// they always show DEFAULT_RANGE_NOTE.
+export async function runFunctionQuestion(env, qid, { prepare, act, interval = false }) {
   const fn = env.fn.read();
   if (fn.error) { env.err.show(fn.error); return false; }
   const wanted = newFunctionName(env.err, FN_ID, fn.combo, fn.nameField);
@@ -111,12 +145,13 @@ export async function runFunctionQuestion(env, qid, { prepare, act }) {
     const r = act({ name, fn, p, d, created, failures });
     runTracker.record(qid, created);
     if (r === false || ggb.cmdFailureCount() !== failures) return false;
-    out = r;
+    out = { name, ...r };
     return true;
   });
   if (!ok) return false;
-  if (out.note) env.err.show(out.note);
-  if (out.sentence) env.show(out.sentence); else env.clearSentence();
+  const notes = [interval && fn.domain.isDefault ? DEFAULT_RANGE_NOTE : '', out.note || ''].filter(Boolean);
+  if (notes.length) env.err.show(notes.join(' '));
+  if (out.sentence) env.show(out.sentence, out.names || [out.name]); else env.clearSentence();
   return true;
 }
 
@@ -127,7 +162,8 @@ export function mathNumber(id, label, key) {
   return f;
 }
 
-export const notDefinedAt = (x) => `Funksjonen er ikke definert for x = ${formatExact(x)}.`;
+// x: a number, or the typed expression (see ui.readNumberInput).
+export const notDefinedAt = (x) => `Funksjonen er ikke definert for x = ${echoValue(x)}.`;
 
 registerQuestion({
   id: 'tegn',
@@ -158,19 +194,19 @@ registerQuestion({
     return {
       run: () => runFunctionQuestion(env, 'verdi', {
         prepare() {
-          const x0 = xField.read();
+          const { value: x0, shown } = xField.readEcho();
           if (!Number.isFinite(x0)) { env.err.show('Skriv inn x-verdien som et tall.'); return false; }
-          return { x0 };
+          return { x0, shown };
         },
-        act({ name, fn, p: { x0 }, d, created }) {
+        act({ name, fn, p: { x0, shown }, d, created }) {
           const y0 = ggb.value(`${name}(${x0})`);
           const defined = Number.isFinite(y0);
           viewFunctions([name], fn.domain.lo, fn.domain.hi, { extraXs: defined ? [x0] : [], extraYs: defined ? [y0] : [] });
-          if (!defined) return { note: notDefinedAt(x0) };
+          if (!defined) return { note: notDefinedAt(shown) };
           const label = freeLabel('P');
           ggb.cmd(pointOnGraph(label, name, x0));
           created.push(label);
-          return { sentence: valueAtSentence({ name, x: x0, y: y0, d, X: fn.X, Y: fn.Y }) };
+          return { sentence: valueAtSentence({ name, x: shown, y: y0, d, X: fn.X, Y: fn.Y }) };
         },
       }),
     };
@@ -187,13 +223,15 @@ registerQuestion({
     body.append(kField.el);
     const q = {
       lastXs: null,
+      lastOutside: null,
       run: () => runFunctionQuestion(env, 'losning', {
+        interval: true,
         prepare() {
-          const k = kField.read();
+          const { value: k, shown } = kField.readEcho();
           if (!Number.isFinite(k)) { env.err.show('Skriv inn verdien for f(x) som et tall.'); return false; }
-          return { k };
+          return { k, shown };
         },
-        act({ name, fn, p: { k }, d, created }) {
+        act({ name, fn, p: { k, shown }, d, created }) {
           const { lo, hi, isDefault } = fn.domain;
           viewFunctions([name], lo, hi, { extraYs: [k] });
           const line = freeLabel('L');
@@ -206,8 +244,11 @@ registerQuestion({
             if (Number.isFinite(pt.x) && Number.isFinite(pt.y)) { xs.push(pt.x); created.push(l); } else ggb.del(l);
           }
           xs.sort((u, v) => u - v);
+          // With the default range, solutions outside 0..10 are looked for too and named in the sentence.
+          const outside = isDefault ? searchOutside((u, v) => intersect(name, line, u, v), lo, hi).map((pt) => pt.x) : [];
           q.lastXs = xs;
-          return { sentence: solveForSentence({ name, k, xs, a: lo, b: hi, d, X: fn.X, Y: fn.Y, defaultRange: isDefault }) };
+          q.lastOutside = outside;
+          return { sentence: solveForSentence({ name, k: shown, xs, outside, a: lo, b: hi, d, X: fn.X, Y: fn.Y, defaultRange: isDefault }) };
         },
       }),
     };

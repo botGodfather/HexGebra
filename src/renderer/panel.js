@@ -18,7 +18,7 @@ export function createPanel(host, { prefix = 'hx', selected } = {}) {
   const questions = getQuestions();
   const cards = h('div', { className: 'cards', role: 'radiogroup' });
   cards.setAttribute('aria-label', 'Hva spør oppgaven om?');
-  const results = new Map(); // question id -> last sentence object
+  const results = new Map(); // question id -> { s: last sentence object, names, stamp }
   const instances = new Map(); // question id -> { run, ... }
   const cardOf = new Map();
 
@@ -49,7 +49,12 @@ export function createPanel(host, { prefix = 'hx', selected } = {}) {
       fn,
       err,
       prefix: `${prefix}-${q.id}`,
-      show(s) { results.set(q.id, s); if (panel.selected === q.id) sentences.show(s); },
+      // names: the functions the answer depends on. If one of them changes later (a rerun redefines
+      // it, or it is renamed or deleted), the remembered answer is dropped instead of shown.
+      show(s, names = []) {
+        results.set(q.id, { s, names, stamp: stamp(names) });
+        if (panel.selected === q.id) sentences.show(s);
+      },
       clearSentence() { results.delete(q.id); if (panel.selected === q.id) sentences.clear(); },
     };
     instances.set(q.id, q.create(body, env));
@@ -62,6 +67,32 @@ export function createPanel(host, { prefix = 'hx', selected } = {}) {
   panel.el = h('div', { className: 'panel' }, fn.el, qSection, runArea, err.el, sentences.el);
   host.append(panel.el);
 
+  // What the answer depended on: section 1's inputs and the GeoGebra state of the named functions.
+  function stamp(names) {
+    const defs = names.map((n) => {
+      try {
+        const a = ggb.getApplet();
+        return a.exists(n) ? `${n}:${a.getObjectType(n)}:${a.getValueString(n)}:${a.getCommandString(n)}` : `${n}:-`;
+      } catch { return `${n}:?`; }
+    });
+    return JSON.stringify([fn.signature(), defs]);
+  }
+
+  // The remembered answer of question id, or null if what it depended on has changed since.
+  function remembered(id) {
+    const r = results.get(id);
+    if (!r) return null;
+    if (r.names.length && stamp(r.names) !== r.stamp) { results.delete(id); return null; }
+    return r.s;
+  }
+
+  // Typing in section 1 makes every remembered answer that uses it stale (except the one shown now).
+  fn.el.addEventListener('input', () => {
+    for (const id of [...results.keys()]) {
+      if (id !== panel.selected && cardOf.get(id).q.section1 !== 'off') results.delete(id);
+    }
+  });
+
   function select(id) {
     if (!cardOf.has(id)) return;
     panel.selected = id;
@@ -73,7 +104,7 @@ export function createPanel(host, { prefix = 'hx', selected } = {}) {
     }
     fn.setMode(cardOf.get(id).q.section1);
     err.clear();
-    const s = results.get(id);
+    const s = remembered(id);
     if (s) sentences.show(s); else sentences.clear();
   }
 
