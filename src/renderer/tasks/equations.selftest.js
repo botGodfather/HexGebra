@@ -31,10 +31,13 @@ registerCases('equations', [
   {
     name: 'parallel or identical lines: no unique solution, nothing changed',
     run: () => withPanel(async (t) => {
-      const before = ggb.getBase64();
+      // A failed run is put back from a snapshot; the zip of a restored construction is not byte-equal,
+      // so the objects are compared.
+      if (!ggb.cmd('A=(1, 2)')) throw new Error('could not make A');
+      const before = JSON.stringify(ggb.allNames());
       if (await t.run('likningssett', { eq1: 'x + y = 1', eq2: '2x + 2y = 5' })) throw new Error('parallel accepted');
       if (t.error() !== 'Likningene har ingen entydig løsning.') throw new Error('message: ' + t.error());
-      if (ggb.getBase64() !== before) throw new Error('construction changed');
+      if (JSON.stringify(ggb.allNames()) !== before) throw new Error('construction changed: ' + ggb.allNames());
       t.set('eq2', '2x + 2y = 2');
       if (await t.click()) throw new Error('identical accepted');
       if (t.error() !== 'Likningene har ingen entydig løsning.') throw new Error('message: ' + t.error());
