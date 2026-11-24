@@ -1,0 +1,7 @@
+node_modules/
+dist/
+out/
+.superpowers/
+# GeoGebra offline bundle is downloaded at build time, never committed
+vendor/geogebra/
+*.log
