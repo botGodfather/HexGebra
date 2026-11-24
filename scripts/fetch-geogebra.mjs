@@ -8,7 +8,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const vendor = path.join(root, 'vendor');
 const zipPath = path.join(vendor, 'geogebra.zip');
 const outDir = path.join(vendor, 'geogebra');
-const URL_ = 'https://download.geogebra.org/package/geogebra-math-apps-bundle';
+// Pinned: the regression form relies on a GeoGebra-internal CSS class, so never pick up a newer bundle.
+const URL_ = 'https://download.geogebra.org/installers/5.4/geogebra-math-apps-bundle-5-4-937-0.zip';
 
 function findFile(dir, name) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

@@ -3,6 +3,8 @@ import { registerCases, runAll } from './selftest.js';
 import { getDecimals as readDecimals, saveDecimals } from './settings.js';
 import { getTasks } from './tasks.js';
 import * as runTracker from './runTracker.js';
+import { captureGgb } from './screenshot.js';
+import { startAutosave, writeEmpty } from './autosave.js';
 import './tasks/graph.js';
 import './tasks/graph.selftest.js';
 import './tasks/intersection.js';
@@ -13,6 +15,7 @@ import './tasks/growth.js';
 import './tasks/growth.selftest.js';
 import './tasks/regression.js';
 import './tasks/regression.selftest.js';
+import './screenshot.selftest.js';
 
 export function getDecimals() { return readDecimals(); }
 
@@ -55,11 +58,33 @@ newBtn.addEventListener('click', () => {
   setRounding(getDecimals());
   runTracker.reset();
   mountTask();
+  writeEmpty();
+});
+
+const shotBtn = document.createElement('button');
+shotBtn.type = 'button';
+shotBtn.id = 'screenshot';
+shotBtn.textContent = '📷 Ta skjermbilde';
+const shotMsg = document.createElement('div');
+shotMsg.className = 'shot-msg';
+let shotTimer = null;
+shotBtn.addEventListener('click', async () => {
+  clearTimeout(shotTimer);
+  try {
+    await captureGgb();
+    shotMsg.textContent = 'Kopiert! Lim inn i Word med Ctrl+V';
+    shotMsg.classList.remove('error-line');
+  } catch (err) {
+    console.error(err);
+    shotMsg.textContent = 'Kunne ikke ta skjermbilde.';
+    shotMsg.classList.add('error-line');
+  }
+  shotTimer = setTimeout(() => { shotMsg.textContent = ''; }, 4000);
 });
 
 const header = document.createElement('div');
 header.className = 'header';
-header.append(labelled('Oppgave', taskSelect), labelled('Desimaler', decimalSelect), newBtn);
+header.append(shotBtn, shotMsg, labelled('Oppgave', taskSelect), labelled('Desimaler', decimalSelect), newBtn);
 
 const taskHost = document.createElement('div');
 taskHost.id = 'task-host';
@@ -73,6 +98,8 @@ taskSelect.addEventListener('change', mountTask);
 
 sidebar.append(header, taskHost);
 mountTask();
+
+ready.then(() => startAutosave(() => setRounding(getDecimals()))).catch(() => {});
 
 registerCases('core', [
   {
