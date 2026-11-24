@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   defineFunction, pointOnGraph, horizontalLine, intersect, extremum, zoom,
-  viewBox, regressionCells, regressionList, fit, growthFunction, pointViewBox,
+  viewBox, regressionCells, regressionList, fit, growthFunction, pointViewBox, verticalLine, intersectAt,
 } from '../src/lib/commands.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
@@ -57,4 +57,9 @@ test('pointViewBox shows the point and both axes', () => {
   assert.ok(w.xmin < -4 && w.xmax > 0 && w.ymin < 0 && w.ymax > 0, JSON.stringify(w));
   const o = pointViewBox(0, 0);
   assert.ok(o.xmin < 0 && o.xmax > 0 && o.ymin < 0 && o.ymax > 0, JSON.stringify(o));
+});
+
+test('vertical line and the intersection point of question 2', () => {
+  assert.equal(verticalLine('l_x', 29), 'l_x: x = 29');
+  assert.equal(intersectAt('A', 'K', 'l_x', '(29, 0)'), 'A=Intersect(K, l_x, (29, 0))');
 });

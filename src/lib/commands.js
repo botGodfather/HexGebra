@@ -9,6 +9,18 @@ export function pointOnGraph(label, fname, x0) {
   return `${label}=(${x0}, ${fname}(${x0}))`;
 }
 
+// The vertical line x = a (question 2 reads the value at a as its intersection with the graph).
+export function verticalLine(label, a) {
+  return `${label}: x = ${a}`;
+}
+
+// The intersection of f with a line, found from the start point (start = "(x, y)"). For a vertical
+// line it is exact. GeoGebra's plain Intersect(f, line) of a polynomial f blocks later redefinitions
+// of what f depends on (e.g. the regression's list), the form with a start point does not.
+export function intersectAt(label, f, line, start) {
+  return `${label}=Intersect(${f}, ${line}, ${start})`;
+}
+
 export function horizontalLine(label, k) {
   return `${label}: y = ${k}`;
 }
@@ -47,6 +59,22 @@ export function regressionCells(rows) {
     cells.push(`A${i + 1}=${x}`, `B${i + 1}=${y}`);
   });
   return cells;
+}
+
+// The table of question 11 "Er modellen god?": headers in row 1, then x, the data, the model's
+// value (a formula of the x cell) and the deviation data - model, from row 2.
+export function modelCheckCells(rows, f) {
+  const cells = ['A1="x"', 'B1="Data"', 'C1="Modell"', 'D1="Avvik"'];
+  rows.forEach(([x, y], i) => {
+    const r = i + 2;
+    cells.push(`A${r}=${x}`, `B${r}=${y}`, `C${r}=${f}(A${r})`, `D${r}=B${r}-C${r}`);
+  });
+  return cells;
+}
+
+// A list of points from cell pairs: [['A2', 'B2'], ...].
+export function pointList(label, pairs) {
+  return `${label}={${pairs.map(([x, y]) => `(${x}, ${y})`).join(', ')}}`;
 }
 
 export function regressionList(label, n) {

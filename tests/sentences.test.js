@@ -18,7 +18,11 @@ test('graph', () => {
 test('valueAt with and without context', () => {
   assert.equal(valueAtSentence({ name: 'f', x: 5, y: 67.5, d: 2, X, Y: 'temperaturen' }).main,
     'f(5) = 67,5. Når antall timer etter kl. 06 er 5, er temperaturen 67,5.');
-  assert.equal(valueAtSentence({ name: 'f', x: 5, y: 67.5, d: 2 }).main, 'f(5) = 67,5.');
+  assert.equal(valueAtSentence({ name: 'f', x: 5, y: 67.5, d: 2 }).main,
+    'f(5) = 67,5. Punktet (5, 67,5) ligger på grafen: x = 5 gir y = 67,5.');
+  // Only one axis name: no context sentence, so the point sentence is kept.
+  assert.equal(valueAtSentence({ name: 'f', x: 'π/2', y: 1, d: 2, X }).main,
+    'f(π/2) = 1. Punktet (π/2, 1) ligger på grafen: x = π/2 gir y = 1.');
 });
 test('solveFor', () => {
   assert.equal(solveForSentence({ name: 'f', k: 80, xs: [6.3, 17.7], d: 1 }).main,
@@ -99,7 +103,7 @@ test('valueAfter with factor 1,025 keeps the factor and rounds only the result',
 
 // I7: user-entered values are echoed at full precision, only results are rounded.
 test('inputs are echoed exactly', () => {
-  assert.equal(valueAtSentence({ name: 'f', x: 2.5, y: 7.25, d: 0 }).main, 'f(2,5) = 7.');
+  assert.equal(valueAtSentence({ name: 'f', x: 2.5, y: 7.25, d: 0 }).main, 'f(2,5) = 7. Punktet (2,5, 7) ligger på grafen: x = 2,5 gir y = 7.');
   assert.equal(graphSentence({ name: 'f', a: 0.5, b: 2.25, d: 0 }).main,
     'Jeg har tegnet grafen til f i GeoGebra for x-verdier fra 0,5 til 2,25.');
   assert.equal(solveForSentence({ name: 'f', k: 80.5, xs: [6.34], d: 0 }).main,
@@ -236,7 +240,7 @@ test('the default range 0 to 10 is said in the sentence', () => {
 });
 
 test('typed expressions are echoed as typed (round 2 review 1)', () => {
-  assert.equal(valueAtSentence({ name: 'f', x: 'π/2', y: 1, d: 2 }).main, 'f(π/2) = 1.');
+  assert.equal(valueAtSentence({ name: 'f', x: 'π/2', y: 1, d: 2 }).main, 'f(π/2) = 1. Punktet (π/2, 1) ligger på grafen: x = π/2 gir y = 1.');
   assert.equal(solveForSentence({ name: 'f', k: '1/3', xs: [0.5774], d: 2 }).main,
     'Grafen til f og linjen y = 1/3 skjærer hverandre når x = 0,58.');
   assert.ok(averageRateSentence({ x1: '2·π', x2: 'π', v: 1, d: 2 }).main.startsWith('Den gjennomsnittlige vekstfarten fra x = 2·π til x = π er 1.'));

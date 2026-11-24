@@ -17,6 +17,7 @@ import {
   parseDomain,
   echoExpression,
   echoValue,
+  groupDigits, ggbNumber, formatGrowthBase,
 } from '../src/lib/format.js';
 
 test('formatNumber', () => {
@@ -237,4 +238,26 @@ test('echoExpression shows a typed expression for a sentence; echoValue picks te
 test('hasVariableX finds x on its own, not inside a name', () => {
   for (const t of ['x', '2x', 'x^2+1', '3·x', 'sin(x)', '(x+1)/2', 'exp(x)']) assert.equal(hasVariableX(t), true, t);
   for (const t of ['80', 'π/2', 'exp(2)', 'max(1, 2)', 'xy', '']) assert.equal(hasVariableX(t), false, t);
+});
+
+test('groupDigits: thousands in groups of three with a space', () => {
+  assert.equal(groupDigits('290000'), '290 000');
+  assert.equal(groupDigits('6250'), '6 250');
+  assert.equal(groupDigits('-1234567,891'), '-1 234 567,891');
+  assert.equal(groupDigits('999,5'), '999,5');
+  assert.equal(groupDigits('π/2'), 'π/2');
+});
+
+test('ggbNumber never uses exponent notation', () => {
+  assert.equal(ggbNumber(0.5), '0.5');
+  assert.equal(ggbNumber(-2), '-2');
+  assert.equal(ggbNumber(1e-7), '0.0000001');
+  assert.equal(ggbNumber(1.5e21), '1500000000000000000000');
+  assert.equal(Number(ggbNumber(1.0201112233445566)), 1.0201112233445566);
+});
+
+test('formatGrowthBase keeps a growth factor apart from 1', () => {
+  assert.equal(formatGrowthBase(1.0201, 4), '1,0201');
+  assert.equal(formatGrowthBase(1.00001, 2), '1,00001');
+  assert.equal(formatGrowthBase(1.5, 2), '1,5');
 });

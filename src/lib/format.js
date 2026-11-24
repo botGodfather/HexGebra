@@ -115,7 +115,7 @@ export function formatExpression(s, decimals) {
 
 // Base of a growth term (the b in a·b^x): d decimals, unless that shows exactly 1, which would hide
 // the growth. Then at least 4 decimals, more if needed, until the base differs from 1.
-function formatGrowthBase(b, d) {
+export function formatGrowthBase(b, d) {
   let s = formatNumber(b, d);
   if (s !== '1' || b === 1) return s;
   for (let k = Math.max(d, 4); k <= 10; k++) {
@@ -224,4 +224,21 @@ export function validateFunctionName(name) {
   if (FORBIDDEN.has(n.toLowerCase())) return INVALID_NAME;
   if (CELL_NAME.test(n) || LIST_NAME.test(n)) return INVALID_NAME;
   return null;
+}
+
+// A formatted number ("290000", "-6250,5") with the whole part in groups of three, separated by a
+// space ("290 000", "-6 250,5"), as numbers are written in Norwegian. Anything that is not a plain
+// formatted number (e.g. a typed expression such as "π/2") is returned as it is.
+export function groupDigits(s) {
+  const t = String(s);
+  const m = t.match(/^(-?)(\d+)(,\d+)?$/);
+  if (!m || m[2].length < 4) return t;
+  return m[1] + m[2].replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (m[3] || '');
+}
+
+// A number as a GeoGebra literal: full precision, never in exponent notation (1e-7 is not read as a number).
+export function ggbNumber(n) {
+  const s = String(n);
+  if (!/e/i.test(s)) return s;
+  return n.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 20 });
 }
