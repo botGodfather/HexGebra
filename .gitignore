@@ -5,3 +5,4 @@ out/
 # GeoGebra offline bundle is downloaded at build time, never committed
 vendor/geogebra/
 *.log
+vendor/geogebra.zip

@@ -1,0 +1,5 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; font-family: system-ui, "Segoe UI", sans-serif; }
+body { display: flex; }
+#ggb { flex: 1; min-width: 0; height: 100%; position: relative; }
+#ggb .ggb-error { padding: 24px; color: #b00020; font-size: 16px; }
+#sidebar { flex: 0 0 380px; width: 380px; height: 100%; box-sizing: border-box; border-left: 1px solid #ddd; background: #fafafa; overflow-y: auto; }

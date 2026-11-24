@@ -1,0 +1,19 @@
+{
+  "name": "hexgebra",
+  "version": "0.1.0",
+  "description": "HexGebra - offline GeoGebra Classic with exam-task sidebar",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "fetch:ggb": "node scripts/fetch-geogebra.mjs",
+    "start": "npm run fetch:ggb && electron .",
+    "test": "node --test tests/",
+    "selftest": "npm run fetch:ggb && electron . --selftest"
+  },
+  "devDependencies": {
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0",
+    "extract-zip": "^2.0.1"
+  }
+}

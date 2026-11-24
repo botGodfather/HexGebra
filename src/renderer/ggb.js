@@ -1,0 +1,72 @@
+// Thin wrapper around the GeoGebra applet (deployggb.js is a classic script exposing GGBApplet).
+const GGB_ROOT = 'vendor/geogebra/GeoGebra';
+const CODEBASE = new URL(`../../${GGB_ROOT}/HTML5/5.0/web3d/`, import.meta.url).href;
+const LOAD_TIMEOUT_MS = 30000;
+
+let api = null;
+let container = null;
+
+export function getApplet() {
+  if (!api) throw new Error('GeoGebra er ikke lastet');
+  return api;
+}
+
+function showError(el) {
+  el.innerHTML = '';
+  const div = document.createElement('div');
+  div.className = 'ggb-error';
+  div.append('GeoGebra kunne ikke starte. Kjør ');
+  const code = document.createElement('code');
+  code.textContent = 'npm run fetch:ggb';
+  div.append(code, ' på nytt.');
+  el.append(div);
+}
+
+export function loadGeoGebra(el) {
+  container = el;
+  return new Promise((resolve, reject) => {
+    const fail = (err) => { showError(el); reject(err); };
+    if (typeof GGBApplet === 'undefined') return fail(new Error('deployggb.js mangler'));
+    const timer = setTimeout(() => fail(new Error('GeoGebra timeout (30 s)')), LOAD_TIMEOUT_MS);
+    const params = {
+      appName: 'classic',
+      language: 'nb',
+      width: el.clientWidth,
+      height: el.clientHeight,
+      showMenuBar: true,
+      showAlgebraInput: true,
+      showToolBar: true,
+      allowStyleBar: true,
+      showResetIcon: false,
+      enableShiftDragZoom: true,
+      perspective: 'AG',
+      appletOnLoad: (a) => { clearTimeout(timer); api = a; a.setSize(el.clientWidth, el.clientHeight); resolve(); },
+    };
+    const applet = new GGBApplet(params, true);
+    applet.setHTML5Codebase(CODEBASE, true);
+    applet.inject(el.id);
+  });
+}
+
+window.addEventListener('resize', () => {
+  if (api && container) api.setSize(container.clientWidth, container.clientHeight);
+});
+
+export function cmd(command) { return !!getApplet().evalCommand(command); }
+export function cmdLabels(command) {
+  const r = getApplet().evalCommandGetLabels(command);
+  return String(r || '').split(',').map((s) => s.trim()).filter(Boolean);
+}
+export function value(exprOrName) { return getApplet().getValue(exprOrName); }
+export function xy(label) { const a = getApplet(); return { x: a.getXcoord(label), y: a.getYcoord(label) }; }
+export function valueString(name) { return getApplet().getValueString(name); }
+export function exists(name) { return !!getApplet().exists(name); }
+export function del(name) { getApplet().deleteObject(name); }
+export function functionNames() { return Array.from(getApplet().getAllObjectNames('function')); }
+export function setRounding(decimals) { getApplet().setRounding(String(decimals)); }
+export function setPerspective(p) { getApplet().setPerspective(p); }
+export function newConstruction() { getApplet().newConstruction(); }
+export function getBase64() { return getApplet().getBase64(); }
+export function setBase64(b64) {
+  return new Promise((resolve) => { getApplet().setBase64(b64, () => resolve()); });
+}
