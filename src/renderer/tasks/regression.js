@@ -39,6 +39,12 @@ function displayExpression(shown, name, d) {
   return s.replace(/ [+-] 0x(?![\d^²])/g, '').replace(/ [+-] 0$/, '');
 }
 
+// GeoGebra leaves the spreadsheet scrolled sideways after the perspective switch (columns A-C
+// off-screen), and its API has no scroll call. Reset the pane's scroll container so A1 is in view.
+export function scrollSpreadsheetToA1() {
+  document.querySelectorAll('.spreadsheetScrollOverlay').forEach((e) => { e.scrollLeft = 0; e.scrollTop = 0; });
+}
+
 function el(tag, props = {}, ...kids) {
   const e = document.createElement(tag);
   Object.assign(e, props);
@@ -173,6 +179,9 @@ export function createRegressionForm(container, formId = 'regresjon') {
       ggb.setView(box.xmin, box.xmax, box.ymin, box.ymax);
     });
     if (!ok) return false;
+    // The pane lays out and scrolls asynchronously after the perspective switch, so reset it afterwards.
+    await new Promise((r) => setTimeout(r, 300));
+    scrollSpreadsheetToA1();
     sentences.show(regressionSentence({ expr, model: m }));
     return true;
   }

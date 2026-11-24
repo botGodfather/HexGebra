@@ -93,4 +93,18 @@ registerCases('regression', [
       } finally { t.done(); }
     },
   },
+  {
+    name: 'spreadsheet scrolled to A1',
+    async run() {
+      const t = await setup();
+      try {
+        t.form.setRows([[0, 300], [1, 312], [2, 324.48], [3, 337.46], [4, 350.9]]);
+        if (!(await t.form.run())) throw new Error('run failed');
+        await new Promise((r) => setTimeout(r, 700));
+        const panes = document.querySelectorAll('.spreadsheetScrollOverlay');
+        if (panes.length === 0) throw new Error('spreadsheet pane not found');
+        for (const p of panes) if (p.scrollLeft !== 0 || p.scrollTop !== 0) throw new Error(`spreadsheet scrolled to ${p.scrollLeft},${p.scrollTop}`);
+      } finally { t.done(); }
+    },
+  },
 ]);
