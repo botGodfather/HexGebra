@@ -26,25 +26,32 @@ test('exponential from two points', () => {
 test('linear sentence, with and without context, falling, flat', () => {
   const p = { name: 'f', x1: 0, y1: 290000, x2: 8, y2: 340000, a: 6250, b: 290000, d: 2 };
   assert.equal(linearPointsSentence(p).main,
-    'Stigningstallet er a = (340 000 − 290 000)/(8 − 0) = 6 250, og konstantleddet er b = 290 000. Funksjonen er f(x) = 6 250x + 290 000. Det betyr at y øker med 6 250 for hver gang x øker med 1.');
+    'Stigningstallet er a = (340000 − 290000)/(8 − 0) = 6250, og konstantleddet er b = 290000. Funksjonen er f(x) = 6250x + 290000. Det betyr at y øker med 6250 for hver gang x øker med 1.');
   assert.equal(linearPointsSentence({ ...p, X: 'antall måneder', Y: 'prisen' }).main,
-    'Stigningstallet er a = (340 000 − 290 000)/(8 − 0) = 6 250, og konstantleddet er b = 290 000. Funksjonen er f(x) = 6 250x + 290 000. Det betyr at prisen øker med 6 250 for hver gang antall måneder øker med 1.');
+    'Stigningstallet er a = (340000 − 290000)/(8 − 0) = 6250, og konstantleddet er b = 290000. Funksjonen er f(x) = 6250x + 290000. Det betyr at prisen øker med 6250 for hver gang antall måneder øker med 1.');
   assert.equal(linearPointsSentence({ name: 'K', x1: 2, y1: 5, x2: 4, y2: 1, a: -2, b: 9, d: 2 }).main,
     'Stigningstallet er a = (1 − 5)/(4 − 2) = -2, og konstantleddet er b = 5 − (-2) · 2 = 9. Funksjonen er K(x) = -2x + 9. Det betyr at y synker med 2 for hver gang x øker med 1.');
   assert.equal(linearPointsSentence({ name: 'f', x1: 0, y1: 3, x2: 2, y2: 3, a: 0, b: 3, d: 2 }).main,
     'Stigningstallet er a = (3 − 3)/(2 − 0) = 0, og konstantleddet er b = 3. Funksjonen er f(x) = 3. Det betyr at y er den samme for alle x.');
   assert.ok(linearPointsSentence({ name: 'f', x1: 0, y1: -4, x2: 1, y2: -3, a: 1, b: -4, d: 2 }).main.includes('Funksjonen er f(x) = x - 4.'));
   // A typed expression is echoed as typed.
-  assert.ok(linearPointsSentence({ ...p, x2: '2·π', a: 1, b: 1 }).main.startsWith('Stigningstallet er a = (340 000 − 290 000)/(2·π − 0)'));
+  assert.ok(linearPointsSentence({ ...p, x2: '2·π', a: 1, b: 1 }).main.startsWith('Stigningstallet er a = (340000 − 290000)/(2·π − 0)'));
+});
+
+test('linear sentence: a small slope is never shown as 0, rounded numbers are written with ≈', () => {
+  assert.equal(linearPointsSentence({ name: 'f', x1: 0, y1: 100, x2: 1000, y2: 104, a: 0.004, b: 100, d: 2 }).main,
+    'Stigningstallet er a = (104 − 100)/(1000 − 0) = 0,004, og konstantleddet er b = 100. Funksjonen er f(x) = 0,004x + 100. Det betyr at y øker med 0,004 for hver gang x øker med 1.');
+  assert.equal(linearPointsSentence({ name: 'f', x1: 2, y1: 1, x2: 5, y2: 2, a: 1 / 3, b: 1 / 3, d: 3 }).main,
+    'Stigningstallet er a = (2 − 1)/(5 − 2) ≈ 0,333, og konstantleddet er b = 1 − 0,333 · 2 ≈ 0,333. Funksjonen er f(x) ≈ 0,333x + 0,333. Det betyr at y øker med ca. 0,333 for hver gang x øker med 1.');
 });
 
 test('exponential sentence', () => {
   const b = (340000 / 290000) ** (1 / 8);
   const p = { name: 'f', x1: 0, y1: 290000, x2: 8, y2: 340000, a: 290000, b, d: 2 };
   assert.equal(exponentialPointsSentence(p).main,
-    'Vekstfaktoren er b = (340 000/290 000)^(1/8) ≈ 1,0201, altså en økning på 2,01 % per x. Funksjonen er f(x) = 290 000 · 1,0201ˣ.');
+    'Vekstfaktoren er b = (340000/290000)^(1/8) ≈ 1,0201, altså en økning på 2,01 % per x. Funksjonen er f(x) = 290000 · 1,0201ˣ.');
   assert.ok(exponentialPointsSentence({ ...p, X: 'måneder', Y: 'prisen' }).main.endsWith(
-    'Funksjonen er f(x) = 290 000 · 1,0201ˣ. Det betyr at prisen øker med 2,01 % for hver gang måneder øker med 1.'));
+    'Funksjonen er f(x) = 290000 · 1,0201ˣ. Det betyr at prisen øker med 2,01 % for hver gang måneder øker med 1.'));
   assert.equal(exponentialPointsSentence({ name: 'g', x1: 1, y1: 200, x2: 3, y2: 50, a: 400, b: 0.5, d: 2 }).main,
     'Vekstfaktoren er b = (50/200)^(1/(3 − 1)) = 0,5, altså en nedgang på 50 % per x. Startverdien er a = 200/b^1 = 400. Funksjonen er g(x) = 400 · 0,5ˣ.');
   assert.equal(exponentialPointsSentence({ name: 'g', x1: 0, y1: 5, x2: 2, y2: 5, a: 5, b: 1, d: 2 }).main,

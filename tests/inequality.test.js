@@ -25,6 +25,14 @@ test('x^2 over 4 on -5..5 gives two intervals, total 6', () => {
   assert.equal(r.total, 6);
 });
 
+test('crossings at interval ends are not named; a midpoint on a missed touch does not decide', () => {
+  const r = solveInequality({ lo: -5, hi: 5, crossings: [-2, 2], diffAt: sq(4), op: 'lt' });
+  assert.deepEqual(r.excluded, []);
+  // The touch at 0 is not among the crossings; the midpoint of -5..5 is exactly there.
+  const t = solveInequality({ lo: -5, hi: 5, crossings: [], diffAt: (x) => x * x, op: 'le' });
+  assert.equal(t.none, true);
+});
+
 test('always and never', () => {
   const all = solveInequality({ lo: 0, hi: 10, crossings: [], diffAt: (x) => x + 1, op: 'gt' });
   assert.deepEqual(all.intervals, [[0, 10]]);
@@ -35,13 +43,55 @@ test('always and never', () => {
   assert.equal(none.total, 0);
 });
 
-test('a touching point: strict keeps two parts, non-strict merges them', () => {
-  const strict = solveInequality({ lo: -1, hi: 1, crossings: [0], diffAt: (x) => x * x, op: 'gt' });
-  assert.deepEqual(strict.intervals, [[-1, 0], [0, 1]]);
-  assert.equal(strict.all, false);
-  const wide = solveInequality({ lo: -1, hi: 1, crossings: [0], diffAt: (x) => x * x, op: 'ge' });
-  assert.deepEqual(wide.intervals, [[-1, 1]]);
+test('a tangent touch in the middle: x^2 >= 0 is all, x^2 > 0 is all except x = 0', () => {
+  const wide = solveInequality({ lo: -5, hi: 5, crossings: [0], diffAt: (x) => x * x, op: 'ge' });
+  assert.deepEqual(wide.intervals, [[-5, 5]]);
   assert.equal(wide.all, true);
+  assert.deepEqual(wide.points, []);
+  const strict = solveInequality({ lo: -5, hi: 5, crossings: [0], diffAt: (x) => x * x, op: 'gt' });
+  assert.deepEqual(strict.intervals, [[-5, 5]]);
+  assert.deepEqual(strict.excluded, [0]);
+  assert.equal(strict.all, false);
+  assert.equal(inequalitySentence({ left: 'f(x)', right: '0', op: 'gt', ...strict, lo: -5, hi: 5, d: 2 }).main,
+    'f(x) er over 0 når x er mellom -5 og 5 (men ikke x = 0). Det er et intervall på 10.');
+});
+
+test('single points: x^2 <= 0 only at x = 0, -x >= 0 only at the range start', () => {
+  const r = solveInequality({ lo: -5, hi: 5, crossings: [0], diffAt: (x) => x * x, op: 'le' });
+  assert.deepEqual(r.intervals, []);
+  assert.deepEqual(r.points, [0]);
+  assert.equal(r.none, false);
+  assert.equal(inequalitySentence({ left: 'f(x)', right: '0', op: 'le', ...r, lo: -5, hi: 5, d: 2 }).main,
+    'f(x) er høyst 0 bare når x = 0.');
+  // GeoGebra may or may not report the crossing at the end: the value there decides.
+  for (const crossings of [[0], []]) {
+    const s = solveInequality({ lo: 0, hi: 10, crossings, diffAt: (x) => -x, op: 'ge' });
+    assert.deepEqual(s.points, [0]);
+    assert.equal(inequalitySentence({ left: 'f(x)', right: '0', op: 'ge', ...s, lo: 0, hi: 10, d: 2 }).main,
+      'f(x) er minst 0 bare når x = 0.');
+  }
+  // An interval and a single point.
+  const t = solveInequality({ lo: -5, hi: 5, crossings: [-1, 1, 3], diffAt: (x) => (x * x - 1) * (x - 3) ** 2, op: 'le' });
+  assert.deepEqual(t.intervals, [[-1, 1]]);
+  assert.deepEqual(t.points, [3]);
+  assert.equal(inequalitySentence({ left: 'f(x)', right: '0', op: 'le', ...t, lo: -5, hi: 5, d: 2 }).main,
+    'f(x) er høyst 0 når x er mellom -1 og 1 og når x = 3. Det er et intervall på 2.');
+});
+
+test('x > 0 on 0..10 is not "for alle x": it fails at x = 0', () => {
+  for (const crossings of [[0], []]) {
+    const r = solveInequality({ lo: 0, hi: 10, crossings, diffAt: (x) => x, op: 'gt' });
+    assert.equal(r.all, false);
+    assert.deepEqual(r.excluded, [0]);
+    assert.equal(inequalitySentence({ left: 'f(x)', right: '0', op: 'gt', ...r, lo: 0, hi: 10, d: 2 }).main,
+      'f(x) er over 0 når x er mellom 0 og 10 (men ikke x = 0). Det er et intervall på 10.');
+  }
+});
+
+test('the length is "ca." when the shown ends do not add up to it', () => {
+  // Shown ends 1,33 and 2,67 differ by 1,34; the length is 1,33.
+  assert.equal(inequalitySentence({ left: 'f(x)', right: '0', op: 'gt', intervals: [[4 / 3, 8 / 3]], total: 4 / 3, lo: 0, hi: 10, d: 2 }).main,
+    'f(x) er over 0 når x er mellom 1,33 og 2,67. Det er et intervall på ca. 1,33.');
 });
 
 test('crossings outside the range, duplicates and NaN are ignored; undefined samples do not count', () => {

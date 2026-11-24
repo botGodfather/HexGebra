@@ -226,16 +226,6 @@ export function validateFunctionName(name) {
   return null;
 }
 
-// A formatted number ("290000", "-6250,5") with the whole part in groups of three, separated by a
-// space ("290 000", "-6 250,5"), as numbers are written in Norwegian. Anything that is not a plain
-// formatted number (e.g. a typed expression such as "π/2") is returned as it is.
-export function groupDigits(s) {
-  const t = String(s);
-  const m = t.match(/^(-?)(\d+)(,\d+)?$/);
-  if (!m || m[2].length < 4) return t;
-  return m[1] + m[2].replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (m[3] || '');
-}
-
 // A number as a GeoGebra literal: full precision, never in exponent notation (1e-7 is not read as a number).
 export function ggbNumber(n) {
   const s = String(n);

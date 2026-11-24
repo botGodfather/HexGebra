@@ -19,6 +19,21 @@ export function substituteX(formula, ref) {
   });
 }
 
+export const ONLY_X = 'Formelen kan bare bruke x som variabel.';
+
+// ONLY_X if the formula has a name other than x, pi and e that is not a function call ("xx", "2xy",
+// "a·x": GeoGebra would make a slider a), else null. "exp(x)" and "sqrt(x)" are fine.
+export function formulaError(formula) {
+  const s = normalizeExpression(formula);
+  for (const m of s.matchAll(/[A-Za-zÆØÅæøå_]+/g)) {
+    const word = m[0];
+    if (word === 'x' || word === 'pi' || word === 'e') continue;
+    if (/^\s*\(/.test(s.slice(m.index + word.length))) continue;
+    return ONLY_X;
+  }
+  return null;
+}
+
 export function columnLetter(i) {
   return String.fromCharCode(65 + i);
 }

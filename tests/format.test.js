@@ -17,7 +17,7 @@ import {
   parseDomain,
   echoExpression,
   echoValue,
-  groupDigits, ggbNumber, formatGrowthBase,
+  ggbNumber, formatGrowthBase,
 } from '../src/lib/format.js';
 
 test('formatNumber', () => {
@@ -238,14 +238,6 @@ test('echoExpression shows a typed expression for a sentence; echoValue picks te
 test('hasVariableX finds x on its own, not inside a name', () => {
   for (const t of ['x', '2x', 'x^2+1', '3·x', 'sin(x)', '(x+1)/2', 'exp(x)']) assert.equal(hasVariableX(t), true, t);
   for (const t of ['80', 'π/2', 'exp(2)', 'max(1, 2)', 'xy', '']) assert.equal(hasVariableX(t), false, t);
-});
-
-test('groupDigits: thousands in groups of three with a space', () => {
-  assert.equal(groupDigits('290000'), '290 000');
-  assert.equal(groupDigits('6250'), '6 250');
-  assert.equal(groupDigits('-1234567,891'), '-1 234 567,891');
-  assert.equal(groupDigits('999,5'), '999,5');
-  assert.equal(groupDigits('π/2'), 'π/2');
 });
 
 test('ggbNumber never uses exponent notation', () => {

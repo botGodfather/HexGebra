@@ -2,7 +2,7 @@
 // Values the student typed (x, k, a, b, p, start, factor, n, from, to) are echoed exactly with
 // formatExact. Only computed results are rounded to the decimals setting `d`.
 import {
-  formatNumber, formatFixed, echoValue, formatExact, formatGrowthBase, groupDigits,
+  formatNumber, formatFixed, echoValue, formatExact, formatGrowthBase,
 } from './format.js';
 import { changeWord } from './rates.js';
 import { operator } from './inequality.js';
@@ -278,21 +278,32 @@ const joinOr = (items) =>
   items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} eller ${items[items.length - 1]}`;
 
 // Question 4. left: "f(x)"; right: what it is compared with as shown ("0", "1/3" or "g(x)").
-// intervals: [[u, v]] where the condition holds; an end that is lo or hi (typed, or the default
-// range) is echoed, a crossing is rounded to d. total: their summed length.
-export function inequalitySentence({ left, right, op, intervals, total, all = false, none = false, lo, hi, d, X, Y, example }) {
+// The result of solveInequality (lib/inequality.js): intervals, points (≥/≤: single x where f(x) = k),
+// excluded (>/<: x in an interval where f(x) = k), total, all, none. An x that is lo or hi (typed, or
+// the default range) is echoed, a crossing is rounded to d. The length is the sum of the intervals;
+// if the shown (rounded) ends do not add up to it, it is written as "ca.".
+export function inequalitySentence({
+  left, right, op, intervals, points = [], excluded = [], total, all = false, none = false, lo, hi, d, X, Y, example,
+}) {
   const word = operator(op).word;
   const end = (v) => (v === lo || v === hi ? ex(v) : formatNumber(v, d));
+  const num = (s) => Number(String(s).replace(',', '.'));
+  const xIs = (list) => list.map((x) => `x = ${end(x)}`);
   let main;
   if (none) main = `${left} er aldri ${word} ${right} for x fra ${ex(lo)} til ${ex(hi)}.`;
   else if (all) main = `${left} er ${word} ${right} for alle x fra ${ex(lo)} til ${ex(hi)}.`;
+  else if (!intervals.length) main = `${left} er ${word} ${right} bare når ${joinOr(xIs(points))}.`;
   else {
     const between = join(intervals.map(([u, v]) => `mellom ${end(u)} og ${end(v)}`));
-    main = `${left} er ${word} ${right} når x er ${between}.`;
-    main += intervals.length === 1
-      ? ` Det er et intervall på ${formatNumber(total, d)}.`
-      : ` Det er intervaller på til sammen ${formatNumber(total, d)}.`;
-    if (X && Y) main += ` Det betyr at ${Y} er ${word} ${right} når ${X} er ${between}.`;
+    let where = between;
+    if (points.length) where += ` og når ${joinOr(xIs(points))}`;
+    if (excluded.length) where += ` (men ikke ${joinOr(xIs(excluded))})`;
+    main = `${left} er ${word} ${right} når x er ${where}.`;
+    const shownTotal = intervals.reduce((s, [u, v]) => s + num(end(v)) - num(end(u)), 0);
+    const T = formatNumber(total, d);
+    const len = formatNumber(shownTotal, d) === T ? T : `ca. ${T}`;
+    main += intervals.length === 1 ? ` Det er et intervall på ${len}.` : ` Det er intervaller på til sammen ${len}.`;
+    if (X && Y && !points.length && !excluded.length) main += ` Det betyr at ${Y} er ${word} ${right} når ${X} er ${between}.`;
   }
   const side = op === 'gt' || op === 'ge' ? 'over' : 'under';
   return {
@@ -302,44 +313,49 @@ export function inequalitySentence({ left, right, op, intervals, total, all = fa
 }
 
 // --- Question 9 "Funksjon fra to punkter" ---
-// Typed values (a number, or the echo of a typed expression) with thousands grouped: 290 000.
-const gx = (v) => groupDigits(ex(v));
-// A computed value rounded to d, grouped.
-const gn = (v, d) => groupDigits(formatNumber(v, d));
+// Numbers are not grouped (290000, as in GeoGebra), so a copied expression can be typed into GeoGebra.
 // A negative value inside a calculation is put in parentheses: 5 − (-2).
-const par = (s) => (s.startsWith('-') ? `(${s})` : s);
+const par = (s) => (String(s).startsWith('-') ? `(${s})` : String(s));
 
-// "Det betyr at y øker med 6 250 for hver gang x øker med 1." (or Y and X from the axis names).
+// A computed value as shown: d decimals, but never 0 when it is not (then more decimals, up to 10).
+// exact: false when the shown value is rounded (the sentence then writes ≈ or "ca.").
+function shownValue(v, d) {
+  let s = formatNumber(v, d);
+  for (let k = d + 1; s === '0' && v !== 0 && k <= 10; k++) s = formatNumber(v, k);
+  return { s, exact: s === formatExact(v) };
+}
+
+// "Det betyr at y øker med 6250 for hver gang x øker med 1." (or Y and X from the axis names).
 const perStep = (Y, X, change) => `Det betyr at ${Y || 'y'} ${change} for hver gang ${X || 'x'} øker med 1.`;
 
 // x1, y1, x2, y2: typed (numbers, or echoed expressions); a, b computed.
 export function linearPointsSentence({ name, x1, y1, x2, y2, a, b, d, X, Y }) {
-  const A = gn(a, d);
-  const B = gn(b, d);
-  let main = `Stigningstallet er a = (${par(gx(y2))} − ${par(gx(y1))})/(${par(gx(x2))} − ${par(gx(x1))}) = ${A}, og konstantleddet er b = `;
-  main += x1 === 0 ? `${B}.` : `${par(gx(y1))} − ${par(A)} · ${par(gx(x1))} = ${B}.`;
-  const term = A === '0' ? '' : `${A === '1' ? '' : A === '-1' ? '-' : A}x`;
+  const A = shownValue(a, d);
+  const B = shownValue(b, d);
+  let main = `Stigningstallet er a = (${par(ex(y2))} − ${par(ex(y1))})/(${par(ex(x2))} − ${par(ex(x1))}) ${A.exact ? '=' : '≈'} ${A.s}, og konstantleddet er b = `;
+  main += x1 === 0 ? `${ex(y1)}.` : `${par(ex(y1))} − ${par(A.s)} · ${par(ex(x1))} ${A.exact && B.exact ? '=' : '≈'} ${B.s}.`;
+  const term = a === 0 ? '' : `${A.s === '1' ? '' : A.s === '-1' ? '-' : A.s}x`;
   let expr = term;
-  if (!term) expr = B;
-  else if (B !== '0') expr += B.startsWith('-') ? ` - ${B.slice(1)}` : ` + ${B}`;
-  main += ` Funksjonen er ${name}(x) = ${expr}.`;
-  if (A === '0') main += ` Det betyr at ${Y || 'y'} er den samme for alle ${X || 'x'}.`;
-  else main += ` ${perStep(Y, X, `${a > 0 ? 'øker' : 'synker'} med ${gn(Math.abs(a), d)}`)}`;
+  if (!term) expr = B.s;
+  else if (B.s !== '0') expr += B.s.startsWith('-') ? ` - ${B.s.slice(1)}` : ` + ${B.s}`;
+  main += ` Funksjonen er ${name}(x) ${A.exact && B.exact ? '=' : '≈'} ${expr}.`;
+  if (a === 0) main += ` Det betyr at ${Y || 'y'} er den samme for alle ${X || 'x'}.`;
+  else main += ` ${perStep(Y, X, `${a > 0 ? 'øker' : 'synker'} med ${A.exact ? '' : 'ca. '}${shownValue(Math.abs(a), d).s}`)}`;
   return { main, examples: ['Jeg har brukt formelen a = (y₂ − y₁)/(x₂ − x₁) for stigningstallet.'] };
 }
 
 export function exponentialPointsSentence({ name, x1, y1, x2, y2, a, b, d, X, Y }) {
-  const dx = x1 === 0 ? gx(x2) : `(${par(gx(x2))} − ${par(gx(x1))})`;
+  const dx = x1 === 0 ? ex(x2) : `(${par(ex(x2))} − ${par(ex(x1))})`;
   // At least 4 decimals, so a factor such as 1,0201 is not shown as 1,02 (or as 1).
   const B = formatGrowthBase(b, Math.max(d, 4));
   const eq = B === formatExact(b) ? '=' : '≈';
   const pct = (b - 1) * 100;
   const P = formatNumber(Math.abs(pct), d);
   const change = P === '0' ? null : `${pct > 0 ? 'en økning' : 'en nedgang'} på ${P} %`;
-  let main = `Vekstfaktoren er b = (${gx(y2)}/${gx(y1)})^(1/${dx}) ${eq} ${B}, altså ${change || 'ingen endring'} per x.`;
-  const A = x1 === 0 ? gx(y1) : gn(a, d);
-  if (x1 !== 0) main += ` Startverdien er a = ${gx(y1)}/b^${par(ex(x1))} = ${A}.`;
-  main += ` Funksjonen er ${name}(x) = ${A} · ${B}ˣ.`;
+  let main = `Vekstfaktoren er b = (${ex(y2)}/${ex(y1)})^(1/${dx}) ${eq} ${B}, altså ${change || 'ingen endring'} per x.`;
+  const A = x1 === 0 ? { s: ex(y1), exact: true } : shownValue(a, d);
+  if (x1 !== 0) main += ` Startverdien er a = ${ex(y1)}/b^${par(ex(x1))} ${A.exact ? '=' : '≈'} ${A.s}.`;
+  main += ` Funksjonen er ${name}(x) = ${A.s} · ${B}ˣ.`;
   if (change && (X || Y)) main += ` ${perStep(Y, X, `${pct > 0 ? 'øker' : 'synker'} med ${P} %`)}`;
   return { main, examples: ['Jeg har brukt formelen b = (y₂/y₁)^(1/(x₂ − x₁)) for vekstfaktoren.'] };
 }
@@ -351,22 +367,38 @@ const VERDICT = {
   'dårlig': 'Modellen passer dårlig med noen av tallene.',
 };
 
-// dev: from deviations() (lib/modelCheck.js). above / below: where the model turns negative (or null).
-// One sentence per row. The verdict follows the percentage as it is shown (rounded to d).
-export function modelCheckSentences({ dev, d, above, below }) {
+// dev: from deviations() (lib/modelCheck.js). negative: from negativeRegions(), where the model is
+// below 0. One sentence per row. The verdict follows the percentage as it is shown (rounded to d); a
+// row with y = 0 has no percentage, so it is named, and counts in the verdict as its deviation in % of
+// the largest |y| in the table.
+export function modelCheckSentences({ dev, d, negative = [] }) {
   const mains = [];
   let first = `Den største forskjellen mellom modellen og tallene i tabellen er ${formatNumber(dev.maxAbs, d)} (ved x = ${ex(dev.absAt)})`;
   first += Number.isFinite(dev.relAtAbs) ? `, som er ${formatNumber(dev.relAtAbs, d)} % av tabellverdien.` : '.';
   if (Number.isFinite(dev.maxRel) && dev.relAt !== dev.absAt) {
     first += ` Den største forskjellen i prosent er ${formatNumber(dev.maxRel, d)} % (ved x = ${ex(dev.relAt)}).`;
   }
+  const zeros = dev.zeroRows || [];
+  if (zeros.length) first += ` ${zeros.length === 1 ? 'Raden' : 'Radene'} med y = 0 er ikke med i prosentsammenligningen.`;
   mains.push(first);
   const shown = Number.isFinite(dev.maxRel) ? Number(formatNumber(dev.maxRel, d).replace(',', '.')) : NaN;
-  const verdict = fitVerdict(shown);
+  let worst = shown;
+  if (zeros.length && dev.maxAbsY > 0) {
+    // Not "small" unless also within 5 % of the largest table value.
+    const zeroPct = (100 * Math.max(...zeros.map((z) => z.abs))) / dev.maxAbsY;
+    worst = Number.isFinite(shown) ? Math.max(shown, zeroPct) : zeroPct;
+  }
+  const verdict = fitVerdict(worst);
   if (verdict) mains.push(VERDICT[verdict]);
   mains.push(`Tallene i tabellen går fra x = ${ex(dev.xmin)} til x = ${ex(dev.xmax)}, så modellen er best innenfor dette området.`);
-  if (above !== null && above !== undefined) mains.push(`Modellen gir negative verdier når x er større enn ${formatNumber(above, d)}, så den kan ikke brukes der.`);
-  if (below !== null && below !== undefined) mains.push(`Modellen gir negative verdier når x er mindre enn ${formatNumber(below, d)}, så den kan ikke brukes der.`);
+  if (negative.length) {
+    const where = negative.map(({ from, to }) => {
+      if (from === null) return `når x er mindre enn ${formatNumber(to, d)}`;
+      if (to === null) return `når x er større enn ${formatNumber(from, d)}`;
+      return `når x er mellom ${formatNumber(from, d)} og ${formatNumber(to, d)}`;
+    });
+    mains.push(`Modellen gir negative verdier ${join(where)}, så den kan ikke brukes der.`);
+  }
   return { mains, examples: ['Langt utenfor tabellverdiene vet vi ikke om utviklingen fortsetter på samme måte.'] };
 }
 

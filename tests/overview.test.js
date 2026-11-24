@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  substituteX, overviewCells, bestRows, textCell, columnLetter,
+  substituteX, overviewCells, bestRows, textCell, columnLetter, formulaError, ONLY_X,
 } from '../src/lib/overview.js';
 import { overviewSentence } from '../src/lib/sentences.js';
 
@@ -16,6 +16,11 @@ test('substituteX replaces only the variable x, with explicit products', () => {
   assert.equal(substituteX('x2', 'A2'), 'A2*2');
   assert.equal(substituteX('(x+1)x', 'A2'), '(A2+1)*A2');
   assert.equal(substituteX('x²', 'A2'), 'A2²');
+});
+
+test('formulaError: only x as a variable; function names with x are fine', () => {
+  for (const ok of ['x*(20-2x)^2', 'exp(x) + max(x, 2)', '2x²', 'sqrt(x)/x2', 'pi*x + e^x', '3']) assert.equal(formulaError(ok), null, ok);
+  for (const bad of ['xx', '2xy + 1', 'X^2', 'x + xs', 'x*y', 'a*x']) assert.equal(formulaError(bad), ONLY_X, bad);
 });
 
 test('columnLetter', () => {
