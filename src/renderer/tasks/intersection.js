@@ -2,11 +2,13 @@
 import * as ggb from '../ggb.js';
 import * as runTracker from '../runTracker.js';
 import { registerTask } from '../tasks.js';
-import { functionCombo, numberField, contextFields, sentenceBox, errorLine, safeRun } from '../ui.js';
+import {
+  functionCombo, numberField, contextFields, sentenceBox, errorLine, safeRun, functionNameField, applyAxisLabels, showView,
+} from '../ui.js';
 import { getDecimals } from '../settings.js';
 import { intersect, viewBox } from '../../lib/commands.js';
 import { intersectionSentence } from '../../lib/sentences.js';
-import { resolveFunction } from './graph.js';
+import { resolveFunction, newFunctionName } from './graph.js';
 
 const SAMPLES = 50;
 
@@ -20,6 +22,8 @@ export function createIntersectionForm(container, formId = 'skjaering') {
   const gCombo = functionCombo(`${formId}-g`, 'Andre funksjon (g), eller et tall som 100');
   const aField = numberField(`${formId}-a`, 'x fra', 0);
   const bField = numberField(`${formId}-b`, 'til', 10);
+  const fName = functionNameField(`${formId}-fname`, 'Navn på funksjonen (f)', 'fname');
+  const gName = functionNameField(`${formId}-gname`, 'Navn på funksjonen (g)', 'gname');
   const ctx = contextFields(formId);
   tag(fCombo, 'f'); tag(gCombo, 'g'); tag(aField, 'a'); tag(bField, 'b');
 
@@ -28,7 +32,7 @@ export function createIntersectionForm(container, formId = 'skjaering') {
   btn.textContent = 'Finn skjæringspunkt';
   const err = errorLine();
   const sentences = sentenceBox();
-  container.append(fCombo.el, gCombo.el, aField.el, bField.el, ctx.el, btn, err.el, sentences.el);
+  container.append(fCombo.el, fName.el, gCombo.el, gName.el, aField.el, bField.el, ctx.el, btn, err.el, sentences.el);
 
   const form = { lastPoints: null, run };
 
@@ -41,13 +45,19 @@ export function createIntersectionForm(container, formId = 'skjaering') {
     }
     const d = getDecimals();
     const { X, Y } = ctx.read();
+    const fWanted = newFunctionName(err, formId, fCombo, fName);
+    if (fWanted === false) return false;
+    const gWanted = newFunctionName(err, `${formId}-g`, gCombo, gName);
+    if (gWanted === false) return false;
+    if (fWanted && fWanted === gWanted) { err.show(`Navnet ${gWanted} er allerede i bruk.`); return false; }
     let out = null;
     const ok = await safeRun(err, () => {
       runTracker.begin(formId);
+      applyAxisLabels(formId, { X, Y });
       const failures = ggb.cmdFailureCount();
-      const f = resolveFunction(formId, fCombo, a, b);
+      const f = resolveFunction(formId, fCombo, a, b, fWanted);
       if (ggb.cmdFailureCount() !== failures) return false;
-      const g = resolveFunction(`${formId}-g`, gCombo, a, b);
+      const g = resolveFunction(`${formId}-g`, gCombo, a, b, gWanted);
       if (ggb.cmdFailureCount() !== failures) return false;
       const ys = [];
       for (let i = 0; i <= SAMPLES; i++) {
@@ -55,7 +65,7 @@ export function createIntersectionForm(container, formId = 'skjaering') {
         ys.push(ggb.value(`${f}(${x})`), ggb.value(`${g}(${x})`));
       }
       const v = viewBox(a, b, ys);
-      ggb.setView(v.xmin, v.xmax, v.ymin, v.ymax);
+      showView(v);
 
       const labels = ggb.cmdLabels(intersect(f, g, a, b));
       const points = [];

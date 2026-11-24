@@ -13,6 +13,7 @@ export const TOOLBAR = '0 | 1 | 2 | 5 | 75 | 76 | 2021 | 17 | 38';
 
 let api = null;
 let container = null;
+const RESIZE_DEBOUNCE_MS = 100;
 
 export function getApplet() {
   if (!api) throw new Error('GeoGebra er ikke lastet');
@@ -48,8 +49,13 @@ export function loadGeoGebra(el) {
   return readyPromise;
 }
 
+// GeoGebra writes a fixed width and height onto the element it is injected into, so it is injected
+// into a child of #ggb. #ggb keeps its flex size, and the applet is sized from it.
 async function loadGeoGebraInner(el) {
   container = el;
+  const target = document.createElement('div');
+  target.id = `${el.id}-applet`;
+  el.append(target);
   if (typeof GGBApplet === 'undefined') {
     try {
       await loadScript(new URL(`../../${GGB_ROOT}/deployggb.js`, import.meta.url).href);
@@ -58,13 +64,14 @@ async function loadGeoGebraInner(el) {
   return new Promise((resolve, reject) => {
     let settled = false;
     const fail = (err) => { if (settled) return; settled = true; showError(el); reject(err); };
+    const size = () => [Math.floor(el.clientWidth), Math.floor(el.clientHeight)];
     if (typeof GGBApplet === 'undefined') return fail(new Error('deployggb.js mangler'));
     const timer = setTimeout(() => fail(new Error('GeoGebra timeout (30 s)')), LOAD_TIMEOUT_MS);
     const params = {
       appName: 'classic',
       language: 'nb',
-      width: el.clientWidth,
-      height: el.clientHeight,
+      width: size()[0],
+      height: size()[1],
       showMenuBar: true,
       showAlgebraInput: true,
       showToolBar: true,
@@ -74,17 +81,55 @@ async function loadGeoGebraInner(el) {
       enableShiftDragZoom: true,
       perspective: 'AG',
       showKeyboardOnFocus: 'false',
-      appletOnLoad: (a) => { if (settled) return; settled = true; clearTimeout(timer); api = a; a.setSize(el.clientWidth, el.clientHeight); resolve(); },
+      // No automatic scaling of the whole applet on window resize: fitToContainer() resizes it instead.
+      disableAutoScale: true,
+      scale: 1,
+      appletOnLoad: (a) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        api = a;
+        fitToContainer();
+        watchContainer(el);
+        resolve();
+      },
     };
     const applet = new GGBApplet(params, true);
     applet.setHTML5Codebase(CODEBASE, true);
-    applet.inject(el.id);
+    applet.inject(target.id);
   });
 }
 
-window.addEventListener('resize', () => {
-  if (api && container) api.setSize(container.clientWidth, container.clientHeight);
-});
+// Sizes the applet to #ggb (unless it already has that size).
+export function fitToContainer() {
+  if (!api || !container) return;
+  const w = Math.floor(container.clientWidth);
+  const h = Math.floor(container.clientHeight);
+  if (w <= 0 || h <= 0) return;
+  const r = appletRect();
+  if (r && Math.round(r.width) === w && Math.round(r.height) === h) return;
+  // setSize() resizes only GeoGebra's frame. The wrappers keep the size from inject time, so they are
+  // set too (GeoGebra's own resize logic compares the frame with them).
+  for (const sel of [`#${container.id}-applet`, '.applet_scaler']) {
+    const e = container.querySelector(sel);
+    if (e) { e.style.width = `${w}px`; e.style.height = `${h}px`; }
+  }
+  api.setSize(w, h);
+}
+
+// The rectangle GeoGebra draws in (its frame inside the injected child), or null before load.
+export function appletRect() {
+  const frame = container && container.querySelector('.GeoGebraFrame');
+  return frame ? frame.getBoundingClientRect() : null;
+}
+
+// Every size change of #ggb (window resize, maximise, restore, first layout) resizes the applet, debounced.
+function watchContainer(el) {
+  let t = null;
+  const later = () => { clearTimeout(t); t = setTimeout(fitToContainer, RESIZE_DEBOUNCE_MS); };
+  new ResizeObserver(later).observe(el);
+  window.addEventListener('resize', later);
+}
 
 let cmdFailures = 0;
 // Number of cmd() calls so far that GeoGebra rejected (used by ui.safeRun).
@@ -131,3 +176,65 @@ export function setBase64(b64) {
 // Sets the visible graphics area. Used instead of the ZoomIn command, which creates no object
 // and so makes evalCommand report false.
 export function setView(xmin, xmax, ymin, ymax) { getApplet().setCoordSystem(xmin, xmax, ymin, ymax); }
+
+// Tool mode. 0 is "Flytt" (Move).
+export function setMode(mode) { getApplet().setMode(mode); }
+export function getMode() { return getApplet().getMode(); }
+
+// Axis labels of graphics view 1, read from the construction XML (they are saved with it).
+export function getAxisLabels() {
+  const doc = new DOMParser().parseFromString(getApplet().getXML(), 'text/xml');
+  const view = doc.querySelector('euclidianView');
+  const out = { x: '', y: '' };
+  if (!view) return out;
+  for (const ax of view.querySelectorAll('axis')) {
+    if (ax.getAttribute('id') === '0') out.x = ax.getAttribute('label') || '';
+    if (ax.getAttribute('id') === '1') out.y = ax.getAttribute('label') || '';
+  }
+  return out;
+}
+export function setAxisLabels(x, y) { getApplet().setAxisLabels(1, x, y); }
+
+// Renames an object; its dependents follow. GeoGebra returns false for a name it will not take and
+// throws when the name is in use: both count as a failed command (see cmd()).
+export function rename(oldName, newName) {
+  let ok = false;
+  try { ok = !!getApplet().renameObject(oldName, newName); } catch { ok = false; }
+  if (!ok) cmdFailures++;
+  return ok;
+}
+
+// GeoGebra draws an axis label only where the axis is. An axis outside the view (e.g. the x-axis when
+// all y are between 20 and 90) would hide its label in the screenshot, so such an axis is drawn at
+// the edge of the view instead (GeoGebra's "Lås til kant", XML axisCrossEdge). The API has no call
+// for it, so the view settings in the XML are changed, only when the setting really changes.
+export function setAxesAtEdge(xEdge, yEdge) {
+  const a = getApplet();
+  const xml = a.getXML();
+  const open = xml.match(/<euclidianView[^>]*>/);
+  if (!open) return;
+  const start = open.index;
+  const end = xml.indexOf('</euclidianView>', start);
+  if (end < 0) return;
+  const want = { 0: !!xEdge, 1: !!yEdge };
+  let changed = false;
+  const view = xml.slice(start, end).replace(/<axis id="([01])"([^>]*?)\s*\/>/g, (m, id, attrs) => {
+    if (/axisCrossEdge="true"/.test(attrs) === want[id]) return m;
+    changed = true;
+    const rest = attrs.replace(/\s*axisCrossEdge="[^"]*"/, '');
+    return `<axis id="${id}"${rest}${want[id] ? ' axisCrossEdge="true"' : ''}/>`;
+  });
+  if (changed) a.setXML(xml.slice(0, start) + view + xml.slice(end));
+}
+
+// Which axes are drawn at the edge (see setAxesAtEdge).
+export function axesAtEdge() {
+  const doc = new DOMParser().parseFromString(getApplet().getXML(), 'text/xml');
+  const out = { x: false, y: false };
+  const view = doc.querySelector('euclidianView');
+  for (const ax of view ? view.querySelectorAll('axis') : []) {
+    if (ax.getAttribute('id') === '0') out.x = ax.getAttribute('axisCrossEdge') === 'true';
+    if (ax.getAttribute('id') === '1') out.y = ax.getAttribute('axisCrossEdge') === 'true';
+  }
+  return out;
+}

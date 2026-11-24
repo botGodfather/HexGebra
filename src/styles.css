@@ -1,6 +1,6 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; font-family: system-ui, "Segoe UI", sans-serif; }
 body { display: flex; }
-#ggb { flex: 1; min-width: 0; height: 100%; position: relative; }
+#ggb { flex: 1; min-width: 0; height: 100%; position: relative; overflow: hidden; }
 #ggb .ggb-error { padding: 24px; color: #b00020; font-size: 16px; }
 #sidebar { flex: 0 0 380px; width: 380px; height: 100%; box-sizing: border-box; border-left: 1px solid #ddd; background: #fafafa; overflow-y: auto; }
 
@@ -24,3 +24,4 @@ body { display: flex; }
 #sidebar .data-table th:first-child, #sidebar .data-table td:first-child { width: 24px; }
 #sidebar .data-table input { width: 100%; box-sizing: border-box; }
 #sidebar textarea { width: 100%; box-sizing: border-box; }
+#sidebar .r2-line { font-size: 13px; color: #333; margin: 8px 0; }

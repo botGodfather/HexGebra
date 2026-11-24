@@ -47,4 +47,26 @@ registerCases('intersection', [
       } finally { t.done(); }
     },
   },
+  {
+    name: 'custom names for f and g, axis labels (items 1, 4)',
+    async run() {
+      const t = await setup();
+      try {
+        t.set('f', 'x^2'); t.set('g', '100'); t.set('a', '0'); t.set('b', '20');
+        t.set('fname', 'K'); t.set('gname', 'B'); t.set('X', 'antall'); t.set('Y', 'kroner');
+        if (!(await t.form.run())) throw new Error('run failed: ' + t.host.querySelector('.error-line').textContent);
+        if (!ggb.isFunction('K') || !ggb.isFunction('B')) throw new Error('functions: ' + ggb.functionNames());
+        const text = t.host.querySelector('.sentences p').textContent;
+        if (!text.startsWith('Skjæringspunktet mellom K og B er (10, 100).')) throw new Error('sentence: ' + text);
+        const ax = ggb.getAxisLabels();
+        if (ax.x !== 'antall' || ax.y !== 'kroner') throw new Error('labels: ' + JSON.stringify(ax));
+        // The same name for both is refused before anything changes.
+        const before = ggb.getBase64();
+        t.set('fname', 'C'); t.set('gname', 'C');
+        if (await t.form.run()) throw new Error('same name twice accepted');
+        if (t.host.querySelector('.error-line').textContent !== 'Navnet C er allerede i bruk.') throw new Error('message: ' + t.host.querySelector('.error-line').textContent);
+        if (ggb.getBase64() !== before) throw new Error('construction changed');
+      } finally { t.done(); }
+    },
+  },
 ]);

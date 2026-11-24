@@ -12,6 +12,7 @@ export const MARKER = 'hexgebraOkt';
 const labels = new Map(); // formId -> string[]
 const owned = new Map();  // formId -> function name
 const lists = new Map();  // formId -> list label (regression; never deleted by begin)
+const axes = new Map();   // formId -> { x, y }: axis labels this form set (only those are cleared again)
 let token = null;
 
 function newToken() { return Math.random().toString(36).slice(2, 12); }
@@ -67,21 +68,26 @@ export function ownedList(formId) {
 }
 export function setOwnedList(formId, label) { lists.set(formId, label); }
 
+export function axisLabelsOf(formId) { return { x: '', y: '', ...(axes.get(formId) || {}) }; }
+export function setAxisLabelsOf(formId, labels) { axes.set(formId, { x: labels.x || '', y: labels.y || '' }); }
+
+const copyAxes = (m) => new Map([...m].map(([k, v]) => [k, { ...v }]));
 const copyMap = (m) => new Map([...m].map(([k, v]) => [k, Array.isArray(v) ? v.slice() : v]));
 
 // Copy of the tracker state, so a failed run can put it back together with the GeoGebra snapshot.
 export function snapshot() {
-  return { labels: copyMap(labels), owned: new Map(owned), lists: new Map(lists), token };
+  return { labels: copyMap(labels), owned: new Map(owned), lists: new Map(lists), axes: copyAxes(axes), token };
 }
 export function restore(s) {
-  labels.clear(); owned.clear(); lists.clear();
+  labels.clear(); owned.clear(); lists.clear(); axes.clear();
   for (const [k, v] of s.labels) labels.set(k, v.slice());
   for (const [k, v] of s.owned) owned.set(k, v);
   for (const [k, v] of s.lists || []) lists.set(k, v);
+  for (const [k, v] of s.axes || []) axes.set(k, { ...v });
   token = s.token || null;
 }
 
-export function reset() { labels.clear(); owned.clear(); lists.clear(); token = null; }
+export function reset() { labels.clear(); owned.clear(); lists.clear(); axes.clear(); token = null; }
 
 // Plain JSON form, saved next to the autosave.
 export function serialize() {
@@ -90,6 +96,7 @@ export function serialize() {
     labels: Object.fromEntries(labels),
     owned: Object.fromEntries(owned),
     lists: Object.fromEntries(lists),
+    axes: Object.fromEntries(axes),
   };
 }
 
@@ -103,5 +110,8 @@ export function load(data) {
   }
   for (const [k, v] of strMap(data.owned)) owned.set(k, v);
   for (const [k, v] of strMap(data.lists)) lists.set(k, v);
+  for (const [k, v] of Object.entries(data.axes && typeof data.axes === 'object' ? data.axes : {})) {
+    if (v && typeof v === 'object') axes.set(k, { x: typeof v.x === 'string' ? v.x : '', y: typeof v.y === 'string' ? v.y : '' });
+  }
   token = data.token;
 }

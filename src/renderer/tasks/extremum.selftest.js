@@ -89,4 +89,19 @@ registerCases('extremum', [
       } finally { t.done(); }
     },
   },
+  {
+    name: 'custom function name and axis labels (items 1, 4)',
+    async run() {
+      const t = await setup();
+      try {
+        t.set('f', '-0,5x^2 + 12x + 20'); t.set('a', '0'); t.set('b', '20');
+        t.set('name', 'T'); t.set('X', 'timer'); t.set('Y', 'grader');
+        if (!(await t.form.run())) throw new Error('run failed: ' + t.host.querySelector('.error-line').textContent);
+        if (!ggb.isFunction('T') || ggb.exists('f')) throw new Error('functions: ' + ggb.functionNames());
+        const ax = ggb.getAxisLabels();
+        if (ax.x !== 'timer' || ax.y !== 'grader') throw new Error('labels: ' + JSON.stringify(ax));
+        if (!texts(t.host)[0].includes('Den minste verdien i intervallet er T(0) = 20')) throw new Error('sentence: ' + texts(t.host)[0]);
+      } finally { t.done(); }
+    },
+  },
 ]);

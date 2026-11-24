@@ -2,20 +2,43 @@
 import * as ggb from '../ggb.js';
 import * as runTracker from '../runTracker.js';
 import { registerTask } from '../tasks.js';
-import { contextFields, sentenceBox, errorLine, safeRun } from '../ui.js';
+import { contextFields, sentenceBox, errorLine, safeRun, functionNameField, applyAxisLabels, showView } from '../ui.js';
 import { getDecimals } from '../settings.js';
-import { parseNumber, parsePastedTableDetailed, displayExpression, nextFunctionName } from '../../lib/format.js';
+import { parseNumber, parsePastedTableDetailed, displayExpression } from '../../lib/format.js';
 import { regressionCells, regressionList, fit, viewBox } from '../../lib/commands.js';
 import { regressionSentence } from '../../lib/sentences.js';
+import { eligibleModels, chooseModel, r2Summary } from '../../lib/models.js';
+import { ownFunctionName, newFunctionName } from './graph.js';
 
 const START_ROWS = 5;
 const LIST_BASE = 'liste1';
+const TRIAL_BASE = 'hexTrial';
+const AUTO = 'auto';
 const MODELS = [
-  ['lineær', 'Lineær'],
-  ['eksponentiell', 'Eksponentiell'],
-  ['andregrad', 'Andregrad'],
-  ['potens', 'Potens'],
+  [AUTO, 'Automatisk (beste R²)'],
+  ['lineær', 'Lineær (y = ax + b)'],
+  ['eksponentiell', 'Eksponentiell (y = a · bˣ)'],
+  ['andregrad', 'Andregrad (y = ax² + bx + c)'],
+  ['potens', 'Potens (y = a · xᵇ)'],
 ];
+export const AUTO_FAILED = 'Fant ingen modell som passer automatisk. Velg en modell i listen.';
+
+// Auto mode: fits every model the data allows under a temporary name, reads R² from GeoGebra
+// (RSquare) and deletes the trial fit again. A trial GeoGebra refuses is skipped, not a failure.
+function trialFits(list, rows) {
+  const a = ggb.getApplet();
+  const results = [];
+  for (const m of eligibleModels(rows)) {
+    const trial = freeLabel(TRIAL_BASE);
+    let r2 = NaN;
+    if (a.evalCommand(fit(trial, list, m))) {
+      r2 = ggb.value(`RSquare(${list}, ${trial})`);
+    }
+    if (ggb.exists(trial)) ggb.del(trial);
+    results.push({ model: m, r2 });
+  }
+  return results;
+}
 
 function freeLabel(base) {
   if (!ggb.exists(base)) return base;
@@ -60,8 +83,10 @@ export function createRegressionForm(container, formId = 'regresjon') {
   const pasteBtn = el('button', { type: 'button', textContent: 'Fyll tabellen' });
   const pasteField = el('div', { className: 'field' }, el('label', { htmlFor: paste.id, textContent: 'Lim inn fra tabell' }), paste, pasteBtn);
 
+  const nameField = functionNameField(`${formId}-name`);
   const ctx = contextFields(formId);
   const btn = el('button', { type: 'button', textContent: 'Lag modell' });
+  const r2Line = el('div', { className: 'r2-line' });
   const err = errorLine();
   const sentences = sentenceBox();
 
@@ -118,6 +143,7 @@ export function createRegressionForm(container, formId = 'regresjon') {
       if (!Number.isFinite(x) || !Number.isFinite(y)) return { error: `Rad ${i + 1} er ikke fylt ut riktig.` };
       rows.push([x, y]);
     }
+    // Auto needs 2 rows; models the data does not allow are skipped there instead of refused.
     const min = m === 'andregrad' ? 3 : 2;
     if (rows.length < min) return { error: `Fyll ut minst ${min} rader med x og y.` };
     if (m === 'eksponentiell' && rows.some(([, y]) => !(y > 0))) return { error: 'Eksponentiell modell krever at alle y-verdier er større enn 0.' };
@@ -129,6 +155,8 @@ export function createRegressionForm(container, formId = 'regresjon') {
 
   async function run() {
     const m = model.value;
+    const auto = m === AUTO;
+    r2Line.textContent = '';
     const v = validate(m);
     if (v.error) {
       err.show(v.error);
@@ -137,6 +165,8 @@ export function createRegressionForm(container, formId = 'regresjon') {
     const rows = v.rows;
     const d = getDecimals();
     const { X, Y } = ctx.read();
+    const wanted = newFunctionName(err, formId, { read: () => ({ kind: 'new' }) }, nameField);
+    if (wanted === false) return false;
 
     // Cells A1..Bn this form did not make (typed by hand, or from an opened file) are only replaced
     // after asking.
@@ -152,6 +182,7 @@ export function createRegressionForm(container, formId = 'regresjon') {
     }
 
     let out = null;
+    let noModel = false;
     const ok = await safeRun(err, () => {
       ggb.setPerspective('AGS');
       // The old list depends on the old cells and the fitted function depends on the list. Emptying the
@@ -159,6 +190,7 @@ export function createRegressionForm(container, formId = 'regresjon') {
       let list = runTracker.ownedList(formId);
       if (list) ggb.cmd(`${list}={}`);
       runTracker.begin(formId);
+      applyAxisLabels(formId, { X, Y });
       const failures = ggb.cmdFailureCount();
 
       const cells = regressionCells(rows);
@@ -169,10 +201,20 @@ export function createRegressionForm(container, formId = 'regresjon') {
       ggb.cmd(regressionList(list, rows.length));
       runTracker.setOwnedList(formId, list); // restored with the tracker if the run fails
 
-      // A new name is chosen against all objects (lines are named f, g, ... too).
-      let name = runTracker.ownedFunction(formId);
-      if (!name) name = nextFunctionName(ggb.allNames());
-      ggb.cmd(fit(name, list, m));
+      if (ggb.cmdFailureCount() !== failures) return false;
+
+      let chosen = m;
+      let results = null;
+      if (auto) {
+        results = trialFits(list, rows);
+        chosen = chooseModel(results);
+        if (!chosen) { noModel = true; return false; }
+      }
+
+      // Only the chosen model is kept, under the form's own function name.
+      const name = ownFunctionName(formId, wanted);
+      if (ggb.cmdFailureCount() !== failures) return false;
+      ggb.cmd(fit(name, list, chosen));
       if (ggb.cmdFailureCount() !== failures) return false;
       runTracker.setOwnedFunction(formId, name);
 
@@ -180,22 +222,32 @@ export function createRegressionForm(container, formId = 'regresjon') {
       // close to 1 from showing as 1).
       const shown = ggb.valueStringExact(name, d);
       if (!shown || /\?|NaN|undefined/.test(shown)) return false;
-      out = { expr: displayExpression(shown, d), name };
+      out = {
+        expr: displayExpression(shown, d),
+        name,
+        model: chosen,
+        r2: auto ? results.find((r) => r.model === chosen).r2 : undefined,
+        summary: auto ? r2Summary(results, chosen) : '',
+      };
 
       const xs = rows.map((r) => r[0]);
       const box = viewBox(Math.min(...xs), Math.max(...xs), rows.map((r) => r[1]));
-      ggb.setView(box.xmin, box.xmax, box.ymin, box.ymax);
+      showView(box);
     });
-    if (!ok) return false;
+    if (!ok) {
+      if (noModel) err.show(AUTO_FAILED);
+      return false;
+    }
     // The pane lays out and scrolls asynchronously after the perspective switch, so reset it afterwards.
     await new Promise((r) => setTimeout(r, 300));
     scrollSpreadsheetToA1();
-    sentences.show(regressionSentence({ expr: out.expr, name: out.name, model: m, X, Y }));
+    r2Line.textContent = out.summary;
+    sentences.show(regressionSentence({ expr: out.expr, name: out.name, model: out.model, X, Y, r2: out.r2 }));
     return true;
   }
 
   btn.addEventListener('click', run);
-  container.append(modelField, table, addBtn, pasteField, ctx.el, btn, err.el, sentences.el);
+  container.append(modelField, table, addBtn, pasteField, nameField.el, ctx.el, btn, r2Line, err.el, sentences.el);
   return form;
 }
 

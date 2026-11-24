@@ -85,4 +85,22 @@ registerCases('growth', [
       } finally { t.done(); }
     },
   },
+  {
+    name: 'growth graph with a custom name and axis labels (items 1, 4)',
+    async run() {
+      const t = await setup();
+      try {
+        t.set('X', 'år'); t.set('Y', 'kroner');
+        t.set('start', '300'); t.set('factor', '1,04'); t.set('n', '5'); t.set('name', 'V');
+        t.host.querySelector('[data-field="draw"]').checked = true;
+        if (!(await t.form.runValue())) throw new Error('draw failed: ' + t.error('value'));
+        if (!ggb.isFunction('V') || ggb.exists('f')) throw new Error('functions: ' + ggb.functionNames());
+        const ax = ggb.getAxisLabels();
+        if (ax.x !== 'år' || ax.y !== 'kroner') throw new Error('labels: ' + JSON.stringify(ax));
+        t.set('name', 'sin');
+        if (await t.form.runValue()) throw new Error('name sin accepted');
+        if (t.error('value') !== 'Ugyldig navn. Bruk f.eks. K eller K_1.') throw new Error('message: ' + t.error('value'));
+      } finally { t.done(); }
+    },
+  },
 ]);

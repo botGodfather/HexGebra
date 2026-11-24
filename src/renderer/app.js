@@ -1,4 +1,4 @@
-import { loadGeoGebra, getApplet, cmd, valueString, del, newConstruction, setRounding } from './ggb.js';
+import { loadGeoGebra, getApplet, cmd, valueString, del, newConstruction, setRounding, setMode, getMode, setAxisLabels, setAxesAtEdge } from './ggb.js';
 import { registerCases, runAll } from './selftest.js';
 import { getDecimals as readDecimals, saveDecimals } from './settings.js';
 import { getTasks } from './tasks.js';
@@ -18,6 +18,7 @@ import './tasks/regression.selftest.js';
 import './screenshot.selftest.js';
 import './tracker.selftest.js';
 import './shell.selftest.js';
+import './layout.selftest.js';
 
 export function getDecimals() { return readDecimals(); }
 
@@ -64,6 +65,9 @@ newBtn.addEventListener('click', () => {
   if (!confirm('Vil du starte en ny oppgave? Alt i GeoGebra blir slettet.')) return;
   newConstruction();
   setRounding(getDecimals());
+  setAxisLabels('', '');
+  setAxesAtEdge(false, false);
+  setMode(0); // GeoGebra keeps the last tool across a new construction
   runTracker.reset();
   mountTask();
   writeEmpty();
@@ -107,7 +111,12 @@ taskSelect.addEventListener('change', mountTask);
 sidebar.append(header, taskHost);
 mountTask();
 
-ready.then(() => startAutosave(() => setRounding(getDecimals()))).catch(() => {});
+// Startup ends with the Flytt (Move) tool active: a restored construction or GeoGebra's own default
+// could leave another tool (e.g. Linje) selected.
+const startup = ready
+  .then(() => startAutosave(() => setRounding(getDecimals())))
+  .then(() => { setMode(0); window.__hexgebraStartupMode = getMode(); })
+  .catch((err) => console.error('Startup failed:', err));
 
 registerCases('core', [
   {
@@ -147,5 +156,6 @@ registerCases('core', [
 ]);
 
 window.__hexgebraSelftest = runAll;
+window.__hexgebraStartup = startup;
 // Main calls this when the window closes, for one last autosave.
 window.__hexgebraFlush = flushOnClose;

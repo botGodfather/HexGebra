@@ -224,6 +224,7 @@ registerCases('regression', [
       const t = await setup();
       try {
         t.form.setRows([[0, 3], [1, 5], [2, 7]]);
+        t.form.setModel('lineær');
         t.host.querySelector('[data-field="X"]').value = 'antall år etter 2020';
         t.host.querySelector('[data-field="Y"]').value = 'antall innbyggere';
         if (!(await t.form.run())) throw new Error('run failed');
@@ -266,6 +267,80 @@ registerCases('regression', [
         if (t.form.getRows().length !== 2) throw new Error('rows: ' + JSON.stringify(t.form.getRows()));
         const msg = errorText(t.host);
         if (msg !== 'Hoppet over linje 3 fordi den ikke er et tallpar. Sjekk tabellen.') throw new Error('message: ' + msg);
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'model select: automatic first and default, general forms shown (items 2, 3)',
+    async run() {
+      const t = await setup();
+      try {
+        const sel = t.host.querySelector('[data-field="model"]');
+        const opts = [...sel.options].map((o) => [o.value, o.textContent]);
+        const want = [
+          ['auto', 'Automatisk (beste R²)'],
+          ['lineær', 'Lineær (y = ax + b)'],
+          ['eksponentiell', 'Eksponentiell (y = a · bˣ)'],
+          ['andregrad', 'Andregrad (y = ax² + bx + c)'],
+          ['potens', 'Potens (y = a · xᵇ)'],
+        ];
+        if (JSON.stringify(opts) !== JSON.stringify(want)) throw new Error('options: ' + JSON.stringify(opts));
+        if (sel.value !== 'auto') throw new Error('default: ' + sel.value);
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'automatic model: exponential data picks eksponentiell (item 2)',
+    async run() {
+      const t = await setup();
+      try {
+        t.form.setRows([[0, 100], [1, 150], [2, 225], [3, 337.5], [4, 506.25], [5, 759.375], [6, 1139.0625]]);
+        t.form.setModel('auto');
+        if (!(await t.form.run())) throw new Error('run failed: ' + errorText(t.host));
+        const r2 = t.host.querySelector('.r2-line').textContent;
+        if (!/^R²: lineær 0,\d{4} · eksponentiell 1,0000 · andregrad 0,\d{4} → valgt: eksponentiell$/.test(r2)) throw new Error('R² line: ' + r2);
+        if (r2.includes('potens')) throw new Error('potens fitted although x = 0: ' + r2);
+        if (JSON.stringify(ggb.functionNames()) !== '["f"]') throw new Error('functions: ' + ggb.functionNames());
+        near(ggb.value('f(1)') / ggb.value('f(0)'), 1.5, 1e-6, 'growth factor');
+        if (!sentence(t.host).includes('Den eksponentielle modellen er f(x) = 100 · 1,5^x. Jeg valgte den eksponentielle modellen fordi den passer best med tallene (R² = 1,0000).')) {
+          throw new Error('sentence: ' + sentence(t.host));
+        }
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'automatic model: linear data picks lineær, not andregrad (item 2)',
+    async run() {
+      const t = await setup();
+      try {
+        t.form.setRows([[1, 5.1], [2, 6.9], [3, 9.2], [4, 10.8], [5, 13.1], [6, 14.9]]);
+        if (!(await t.form.run())) throw new Error('run failed: ' + errorText(t.host));
+        const r2 = t.host.querySelector('.r2-line').textContent;
+        if (!r2.endsWith('→ valgt: lineær') || !r2.includes('andregrad 0,99') || !r2.includes('potens 0,')) throw new Error('R² line: ' + r2);
+        if (JSON.stringify(ggb.functionNames()) !== '["f"]') throw new Error('functions: ' + ggb.functionNames());
+        if (!sentence(t.host).includes('Jeg valgte den lineære modellen fordi den passer best med tallene (R² = 0,99')) throw new Error('sentence: ' + sentence(t.host));
+        if (ggb.getApplet().getAllObjectNames().some((n) => /^hexTrial/.test(n))) throw new Error('trial fits left: ' + ggb.getApplet().getAllObjectNames());
+        // A chosen model is not explained, and the R² line goes away.
+        t.form.setModel('andregrad');
+        if (!(await t.form.run())) throw new Error('rerun failed: ' + errorText(t.host));
+        if (sentence(t.host).includes('Jeg valgte')) throw new Error('sentence: ' + sentence(t.host));
+        if (t.host.querySelector('.r2-line').textContent !== '') throw new Error('R² line still shown');
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'regression with a custom function name (item 4)',
+    async run() {
+      const t = await setup();
+      try {
+        t.form.setRows([[0, 3], [1, 5], [2, 7]]);
+        t.form.setModel('lineær');
+        t.host.querySelector('[data-field="name"]').value = 'P';
+        if (!(await t.form.run())) throw new Error('run failed: ' + errorText(t.host));
+        if (!ggb.isFunction('P') || !sentence(t.host).includes('P(x) = 2x + 3')) throw new Error('sentence: ' + sentence(t.host));
+        t.host.querySelector('[data-field="name"]').value = 'Pris';
+        if (!(await t.form.run())) throw new Error('rerun failed: ' + errorText(t.host));
+        if (ggb.exists('P') || !ggb.isFunction('Pris')) throw new Error('functions: ' + ggb.functionNames());
       } finally { t.done(); }
     },
   },

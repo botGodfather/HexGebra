@@ -2,12 +2,14 @@
 import * as ggb from '../ggb.js';
 import * as runTracker from '../runTracker.js';
 import { registerTask } from '../tasks.js';
-import { functionCombo, numberField, contextFields, sentenceBox, errorLine, safeRun } from '../ui.js';
+import {
+  functionCombo, numberField, contextFields, sentenceBox, errorLine, safeRun, functionNameField, applyAxisLabels, showView,
+} from '../ui.js';
 import { getDecimals } from '../settings.js';
 import { extremum, viewBox, pointOnGraph } from '../../lib/commands.js';
 import { extremumSentence } from '../../lib/sentences.js';
 import { classifyExtremes, turningKind } from '../../lib/extremes.js';
-import { resolveFunction } from './graph.js';
+import { resolveFunction, newFunctionName } from './graph.js';
 
 const SAMPLES = 50;
 const H = 1e-4;
@@ -26,6 +28,7 @@ export function createExtremumForm(container, formId = 'ekstrem') {
   const combo = functionCombo(`${formId}-fn`, 'Funksjon');
   const aField = numberField(`${formId}-a`, 'x fra', 0);
   const bField = numberField(`${formId}-b`, 'til', 10);
+  const nameField = functionNameField(`${formId}-name`);
   const ctx = contextFields(formId);
   tag(combo, 'f'); tag(aField, 'a'); tag(bField, 'b');
 
@@ -34,7 +37,7 @@ export function createExtremumForm(container, formId = 'ekstrem') {
   btn.textContent = 'Finn topp- og bunnpunkt';
   const err = errorLine();
   const sentences = sentenceBox();
-  container.append(combo.el, aField.el, bField.el, ctx.el, btn, err.el, sentences.el);
+  container.append(combo.el, nameField.el, aField.el, bField.el, ctx.el, btn, err.el, sentences.el);
 
   const form = { lastResult: null, run };
 
@@ -47,16 +50,19 @@ export function createExtremumForm(container, formId = 'ekstrem') {
     }
     const d = getDecimals();
     const { X, Y } = ctx.read();
+    const wanted = newFunctionName(err, formId, combo, nameField);
+    if (wanted === false) return false;
     let out = null;
     const ok = await safeRun(err, () => {
       runTracker.begin(formId);
+      applyAxisLabels(formId, { X, Y });
       const failures = ggb.cmdFailureCount();
-      const name = resolveFunction(formId, combo, a, b);
+      const name = resolveFunction(formId, combo, a, b, wanted);
       if (ggb.cmdFailureCount() !== failures) return false;
       const ys = [];
       for (let i = 0; i <= SAMPLES; i++) ys.push(ggb.value(`${name}(${a + ((b - a) * i) / SAMPLES})`));
       const v = viewBox(a, b, ys);
-      ggb.setView(v.xmin, v.xmax, v.ymin, v.ymax);
+      showView(v);
 
       const created = [];
       const turning = [];

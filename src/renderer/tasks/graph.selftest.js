@@ -3,6 +3,10 @@ import { registerCases } from '../selftest.js';
 import * as ggb from '../ggb.js';
 import * as runTracker from '../runTracker.js';
 import { createGraphForm } from './graph.js';
+import { restoreSaved } from '../autosave.js';
+
+const sentence = (host) => host.querySelector('.sentences p')?.textContent || '';
+const errorText = (host) => host.querySelector('.error-line').textContent;
 
 const F = '-0,5x^2 + 12x + 20';
 
@@ -172,6 +176,91 @@ registerCases('graph', [
         if (!(await t.form.run())) throw new Error('second run failed');
         text = t.host.querySelector('.sentences p').textContent;
         if (!text.includes('Det betyr at temperaturen er 11 når timer etter kl. 06 er 5.')) throw new Error('one-point context: ' + text);
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'custom function name K, renamed to M on rerun (item 4)',
+    async run() {
+      const t = await setup('funksjon');
+      try {
+        t.set('fn', F); t.set('a', '0'); t.set('b', '24'); t.set('x', '5'); t.set('name', 'K');
+        if (!(await t.form.run())) throw new Error('run failed: ' + errorText(t.host));
+        if (!ggb.isFunction('K') || ggb.exists('f')) throw new Error('functions: ' + ggb.functionNames());
+        if (!sentence(t.host).includes('K(5) = 67,5')) throw new Error('sentence: ' + sentence(t.host));
+        if (!ggb.cmd('Q=(2, K(2))')) throw new Error('could not make a dependent');
+        t.set('name', 'M');
+        if (!(await t.form.run())) throw new Error('rerun failed: ' + errorText(t.host));
+        if (ggb.exists('K') || !ggb.isFunction('M')) throw new Error('functions: ' + ggb.functionNames());
+        if (!ggb.exists('Q') || !ggb.getApplet().getDefinitionString('Q').includes('M(2)')) throw new Error('dependent Q lost: ' + ggb.getApplet().getDefinitionString('Q'));
+        if (runTracker.ownedFunction('funksjon') !== 'M') throw new Error('owned: ' + runTracker.ownedFunction('funksjon'));
+        if (!sentence(t.host).includes('M(5) = 67,5')) throw new Error('sentence: ' + sentence(t.host));
+        // Emptying the field keeps the current name.
+        t.set('name', ''); t.set('fn', 'x^2');
+        if (!(await t.form.run())) throw new Error('third run failed: ' + errorText(t.host));
+        if (!ggb.isFunction('M') || ggb.value('M(3)') !== 9 || ggb.exists('f')) throw new Error('functions: ' + ggb.functionNames());
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'invalid or taken function name changes nothing (item 4)',
+    async run() {
+      const t = await setup('funksjon');
+      try {
+        t.set('fn', F); t.set('a', '0'); t.set('b', '24');
+        if (!(await t.form.run())) throw new Error('first run failed');
+        if (!ggb.cmd('K=(1, 1)')) throw new Error('could not make K');
+        const before = ggb.getBase64();
+        t.set('name', 'x'); t.set('fn', 'x^2');
+        if (await t.form.run()) throw new Error('name x accepted');
+        if (errorText(t.host) !== 'Ugyldig navn. Bruk f.eks. K eller K_1.') throw new Error('message: ' + errorText(t.host));
+        if (ggb.getBase64() !== before) throw new Error('construction changed after invalid name');
+        t.set('name', 'K');
+        if (await t.form.run()) throw new Error('taken name accepted');
+        if (errorText(t.host) !== 'Navnet K er allerede i bruk.') throw new Error('message: ' + errorText(t.host));
+        if (ggb.getBase64() !== before) throw new Error('construction changed after taken name');
+        if (ggb.getApplet().getObjectType('K') !== 'point') throw new Error('K was replaced');
+        // Picking an existing function by name ignores the name field.
+        t.set('fn', 'f'); t.set('name', 'x');
+        if (!(await t.form.run())) throw new Error('picking f failed: ' + errorText(t.host));
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'axis labels from the context fields (item 1)',
+    async run() {
+      const t = await setup('funksjon');
+      try {
+        t.set('fn', F); t.set('a', '0'); t.set('b', '24');
+        t.set('X', 'timer etter kl. 06'); t.set('Y', 'temperatur i °C');
+        if (!(await t.form.run())) throw new Error('run failed');
+        let ax = ggb.getAxisLabels();
+        if (ax.x !== 'timer etter kl. 06' || ax.y !== 'temperatur i °C') throw new Error('labels: ' + JSON.stringify(ax));
+        // All y are above 0, so the x-axis (and its label) is drawn at the bottom edge of the view.
+        if (JSON.stringify(ggb.axesAtEdge()) !== '{"x":true,"y":false}') throw new Error('edges: ' + JSON.stringify(ggb.axesAtEdge()));
+        if (!ggb.isFunction('f') || !runTracker.ownedFunction('funksjon')) throw new Error('construction lost by the view change');
+        // Autosave round trip: the labels are part of the construction.
+        const b64 = ggb.getBase64();
+        const meta = JSON.stringify(runTracker.serialize());
+        ggb.newConstruction();
+        runTracker.reset();
+        if (!(await restoreSaved(b64, meta))) throw new Error('restore offered nothing');
+        ax = ggb.getAxisLabels();
+        if (ax.x !== 'timer etter kl. 06' || ax.y !== 'temperatur i °C') throw new Error('after restore: ' + JSON.stringify(ax));
+        // An emptied field clears the label this form set.
+        t.set('X', '');
+        if (!(await t.form.run())) throw new Error('second run failed');
+        ax = ggb.getAxisLabels();
+        if (ax.x !== '' || ax.y !== 'temperatur i °C') throw new Error('after emptying X: ' + JSON.stringify(ax));
+        // A label set some other way is left alone by an empty field.
+        ggb.setAxisLabels('egen', 'temperatur i °C');
+        if (!(await t.form.run())) throw new Error('third run failed');
+        ax = ggb.getAxisLabels();
+        if (ax.x !== 'egen') throw new Error('hand label cleared: ' + JSON.stringify(ax));
+        // With 0 inside the view both axes stay where they belong.
+        t.set('fn', 'x^2 - 5'); t.set('a', '-5'); t.set('b', '5');
+        if (!(await t.form.run())) throw new Error('fourth run failed');
+        if (JSON.stringify(ggb.axesAtEdge()) !== '{"x":false,"y":false}') throw new Error('edges: ' + JSON.stringify(ggb.axesAtEdge()));
       } finally { t.done(); }
     },
   },

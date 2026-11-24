@@ -2,7 +2,7 @@
 import * as ggb from './ggb.js';
 import { getDecimals } from './settings.js';
 import * as runTracker from './runTracker.js';
-import { parseNumber, stripFunctionPrefix } from '../lib/format.js';
+import { parseNumber, stripFunctionPrefix, validateFunctionName } from '../lib/format.js';
 
 function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
@@ -59,7 +59,7 @@ export function contextFields(idPrefix = 'ctx') {
   y.dataset.field = 'Y';
   const el = h('div', { className: 'context' },
     h('div', { className: 'context-title', textContent: 'Hva betyr x og y? (valgfritt)' }),
-    field('x er', x), field('y er', y));
+    field('Navn på x-aksen', x), field('Navn på y-aksen', y));
   return {
     el,
     read() {
@@ -69,6 +69,43 @@ export function contextFields(idPrefix = 'ctx') {
       return out;
     },
   };
+}
+
+// Names the graph's axes after the context fields ("Navn på x-aksen" / "Navn på y-aksen"). An empty
+// field leaves that axis label alone, unless this form set it earlier: then it is cleared. Call it
+// inside safeRun after runTracker.begin(), so a failed run puts the labels back with the snapshot.
+export function applyAxisLabels(formId, { X, Y }) {
+  const cur = ggb.getAxisLabels();
+  const mine = runTracker.axisLabelsOf(formId);
+  const next = { ...cur };
+  const set = { x: '', y: '' };
+  for (const [axis, text] of [['x', X], ['y', Y]]) {
+    if (text) { next[axis] = text; set[axis] = text; } else if (mine[axis] && cur[axis] === mine[axis]) next[axis] = '';
+  }
+  if (next.x !== cur.x || next.y !== cur.y) ggb.setAxisLabels(next.x, next.y);
+  runTracker.setAxisLabelsOf(formId, set);
+}
+
+// Optional name for a new function ("K"). Empty means automatic. A typed "K(x)" is read as "K".
+export function functionNameField(id, label = 'Navn på funksjonen', key = 'name') {
+  const input = h('input', { id, type: 'text', placeholder: 'f.eks. K', autocomplete: 'off' });
+  input.dataset.field = key;
+  return {
+    el: field(label, input),
+    read() { return input.value.trim().replace(/\s*\(\s*x\s*\)\s*$/, ''); },
+  };
+}
+
+// Checks a name typed for formId's new function before anything is changed. Returns null if it can
+// be used (or is empty), else the message to show: an invalid name, or one an object the form does
+// not own already has.
+export function checkFunctionName(formId, name) {
+  if (!name) return null;
+  const bad = validateFunctionName(name);
+  if (bad) return bad;
+  runTracker.ensureSession();
+  if (ggb.exists(name) && runTracker.ownedFunction(formId) !== name) return `Navnet ${name} er allerede i bruk.`;
+  return null;
 }
 
 export function sentenceBox() {
@@ -146,4 +183,12 @@ export async function safeRun(errLine, fn) {
     errLine.show(msg);
   }
   return ok;
+}
+
+// Shows the view box {xmin, xmax, ymin, ymax} (via setCoordSystem, never ZoomIn). A labelled axis that
+// falls outside the box is drawn at the edge, so its label is in the picture; otherwise it stays at 0.
+export function showView(v) {
+  ggb.setView(v.xmin, v.xmax, v.ymin, v.ymax);
+  const ax = ggb.getAxisLabels();
+  ggb.setAxesAtEdge(!!ax.x && (v.ymin > 0 || v.ymax < 0), !!ax.y && (v.xmin > 0 || v.xmax < 0));
 }

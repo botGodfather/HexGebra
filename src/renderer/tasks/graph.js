@@ -2,7 +2,10 @@
 import * as ggb from '../ggb.js';
 import * as runTracker from '../runTracker.js';
 import { registerTask } from '../tasks.js';
-import { functionCombo, numberField, contextFields, sentenceBox, errorLine, safeRun } from '../ui.js';
+import {
+  functionCombo, numberField, contextFields, sentenceBox, errorLine, safeRun,
+  functionNameField, checkFunctionName, applyAxisLabels, showView,
+} from '../ui.js';
 import { getDecimals } from '../settings.js';
 import { normalizeExpression, nextFunctionName, formatExact } from '../../lib/format.js';
 import { defineFunction, pointOnGraph, horizontalLine, intersect, viewBox } from '../../lib/commands.js';
@@ -13,13 +16,44 @@ const SAMPLES = 50;
 // Returns the name of the function to use. An existing function is used as is. A new expression is
 // defined under the form's own function name (redefined in place on rerun, so dependents survive).
 // A new name is chosen against all object names: GeoGebra also names lines f, g, h, ...
-export function resolveFunction(formId, combo, a, b) {
+// desiredName (optional, already checked with ui.checkFunctionName) names a new function. If the form
+// already owns a function under another name, that function is renamed, so dependents follow. An
+// empty desiredName keeps the current name.
+export function resolveFunction(formId, combo, a, b, desiredName = '') {
   const r = combo.read();
   if (r.kind === 'existing') return r.name;
-  let name = runTracker.ownedFunction(formId);
-  if (!name) name = nextFunctionName(ggb.allNames());
+  const name = ownFunctionName(formId, desiredName);
   ggb.cmd(defineFunction(name, normalizeExpression(r.expr), a, b));
   runTracker.setOwnedFunction(formId, name);
+  return name;
+}
+
+// The name for formId's own new function (the caller defines it and calls setOwnedFunction):
+// - desiredName given and the form owns a function under another name: that function is renamed
+//   (GeoGebra Rename), so objects that depend on it follow;
+// - desiredName given otherwise: desiredName;
+// - no desiredName: the name the form already owns (kept, not renamed back), else the next free
+//   automatic name, chosen against all object names (GeoGebra also names lines f, g, h, ...).
+// A refused rename is counted as a failed command, so safeRun restores the construction.
+export function ownFunctionName(formId, desiredName = '') {
+  const owned = runTracker.ownedFunction(formId);
+  if (desiredName && owned && owned !== desiredName) {
+    if (!ggb.rename(owned, desiredName)) return owned;
+    runTracker.setOwnedFunction(formId, desiredName);
+    return desiredName;
+  }
+  if (desiredName) return desiredName;
+  return owned || nextFunctionName(ggb.allNames());
+}
+
+// The name typed in nameField for a new function, '' for automatic, or false after showing why it
+// cannot be used (nothing is changed then). The field is ignored when an existing function is picked.
+export function newFunctionName(err, formId, source, nameField) {
+  const name = nameField.read();
+  if (!name || source.read().kind === 'existing') return '';
+  let msg;
+  try { msg = checkFunctionName(formId, name); } catch (e) { console.error(e); msg = 'GeoGebra er ikke klar.'; }
+  if (msg) { err.show(msg); return false; }
   return name;
 }
 
@@ -39,6 +73,7 @@ export function createGraphForm(container, formId = 'funksjon') {
   const bField = numberField(`${formId}-b`, 'til', 10);
   const xField = numberField(`${formId}-x`, 'Finn f(x) når x =');
   const kField = numberField(`${formId}-k`, 'Finn x når f(x) =');
+  const nameField = functionNameField(`${formId}-name`);
   const ctx = contextFields(formId);
   tag(combo, 'fn'); tag(aField, 'a'); tag(bField, 'b'); tag(xField, 'x'); tag(kField, 'k');
 
@@ -47,7 +82,7 @@ export function createGraphForm(container, formId = 'funksjon') {
   btn.textContent = 'Tegn';
   const err = errorLine();
   const sentences = sentenceBox();
-  container.append(combo.el, aField.el, bField.el, xField.el, kField.el, ctx.el, btn, err.el, sentences.el);
+  container.append(combo.el, nameField.el, aField.el, bField.el, xField.el, kField.el, ctx.el, btn, err.el, sentences.el);
 
   const form = { lastXs: null, run };
 
@@ -62,16 +97,19 @@ export function createGraphForm(container, formId = 'funksjon') {
     const k = kField.read();
     const d = getDecimals();
     const { X, Y } = ctx.read();
+    const wanted = newFunctionName(err, formId, combo, nameField);
+    if (wanted === false) return false;
     let out = null;
     const ok = await safeRun(err, () => {
       runTracker.begin(formId);
+      applyAxisLabels(formId, { X, Y });
       const failures = ggb.cmdFailureCount();
-      const name = resolveFunction(formId, combo, a, b);
+      const name = resolveFunction(formId, combo, a, b, wanted);
       if (ggb.cmdFailureCount() !== failures) return false; // GeoGebra rejected the function: stop before drawing anything
       const ys = [];
       for (let i = 0; i <= SAMPLES; i++) ys.push(ggb.value(`${name}(${a + ((b - a) * i) / SAMPLES})`));
       const v = viewBox(a, b, ys);
-      ggb.setView(v.xmin, v.xmax, v.ymin, v.ymax);
+      showView(v);
 
       const parts = [graphSentence({ name, a, b, d, X, Y })];
       const created = [];

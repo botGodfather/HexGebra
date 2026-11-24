@@ -2,13 +2,13 @@
 import * as ggb from '../ggb.js';
 import * as runTracker from '../runTracker.js';
 import { registerTask } from '../tasks.js';
-import { numberField, contextFields, sentenceBox, errorLine, safeRun } from '../ui.js';
+import { numberField, contextFields, sentenceBox, errorLine, safeRun, functionNameField, applyAxisLabels, showView } from '../ui.js';
 import { getDecimals } from '../settings.js';
 import { factorFromPercent, valueAfter, percentChange } from '../../lib/growth.js';
 import { formatExact } from '../../lib/format.js';
 import { viewBox, growthFunction } from '../../lib/commands.js';
 import { growthFactorSentence, valueAfterSentence, percentChangeSentence } from '../../lib/sentences.js';
-import { resolveFunction } from './graph.js';
+import { resolveFunction, newFunctionName } from './graph.js';
 
 const SAMPLES = 50;
 
@@ -40,7 +40,7 @@ function exprSource(expr) {
 }
 
 export function createGrowthForm(container, formId = 'vekst') {
-  // Context for sections 2 and 3 ("x er" = what the periods count, "y er" = what the value is).
+  // Context for sections 2 and 3 (x = what the periods count, y = what the value is). It also names the axes.
   const ctx = contextFields(formId);
 
   // (1) percent -> factor
@@ -77,10 +77,11 @@ export function createGrowthForm(container, formId = 'vekst') {
   draw.id = `${formId}-draw`;
   draw.dataset.field = 'draw';
   drawWrap.append(draw, document.createTextNode(' Tegn graf'));
+  const nameField = functionNameField(`${formId}-name`);
   const btn2 = button('Finn verdi');
   const err2 = errorLine();
   const out2 = sentenceBox();
-  s2.append(startField.el, factorField.el, nField.el, drawWrap, btn2, err2.el, out2.el);
+  s2.append(startField.el, factorField.el, nField.el, drawWrap, nameField.el, btn2, err2.el, out2.el);
 
   // (3) percent change
   const s3 = section('change', '3. Prosentvis endring');
@@ -96,6 +97,15 @@ export function createGrowthForm(container, formId = 'vekst') {
 
   const form = { runFactor, runValue, runChange };
 
+  // Sections without a graph still name the axes (they are part of the same form). GeoGebra not being
+  // ready must not stop the sentence.
+  function labelAxes() {
+    try {
+      runTracker.ensureSession();
+      applyAxisLabels(formId, ctx.read());
+    } catch (e) { console.error(e); }
+  }
+
   async function runFactor() {
     err1.clear();
     const p = pField.read();
@@ -103,6 +113,7 @@ export function createGrowthForm(container, formId = 'vekst') {
     const factor = factorFromPercent(p, dir.value);
     out1.show(growthFactorSentence({ p, dir: dir.value, factor, d: getDecimals() }));
     factorField.el.querySelector('input').value = formatExact(factor);
+    labelAxes();
     return true;
   }
 
@@ -121,18 +132,24 @@ export function createGrowthForm(container, formId = 'vekst') {
     const { X, Y } = ctx.read();
     if (draw.checked) {
       if (n <= 0) { err2.show('Antall perioder må være større enn 0 for å tegne grafen.'); return false; }
+      const source = exprSource(growthFunction(start, factor));
+      const wanted = newFunctionName(err2, formId, source, nameField);
+      if (wanted === false) return false;
       const ok = await safeRun(err2, () => {
         runTracker.begin(formId);
+        applyAxisLabels(formId, { X, Y });
         const failures = ggb.cmdFailureCount();
-        const name = resolveFunction(formId, exprSource(growthFunction(start, factor)), 0, n);
+        const name = resolveFunction(formId, source, 0, n, wanted);
         if (ggb.cmdFailureCount() !== failures) return false;
         const ys = [];
         for (let i = 0; i <= SAMPLES; i++) ys.push(ggb.value(`${name}(${(n * i) / SAMPLES})`));
         const v = viewBox(0, n, ys);
-        ggb.setView(v.xmin, v.xmax, v.ymin, v.ymax);
+        showView(v);
         runTracker.record(formId, []);
       });
       if (!ok) return false;
+    } else {
+      labelAxes();
     }
     out2.show(valueAfterSentence({ start, factor, n, result, d: getDecimals(), X, Y }));
     return true;
@@ -146,6 +163,7 @@ export function createGrowthForm(container, formId = 'vekst') {
     if (from === 0) { err3.show('Startverdien kan ikke være 0.'); return false; }
     const { diff, percent } = percentChange(from, to);
     const { Y } = ctx.read();
+    labelAxes();
     out3.show(percentChangeSentence({ from, to, diff, percent, d: getDecimals(), Y }));
     return true;
   }

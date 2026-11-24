@@ -180,14 +180,21 @@ registerCases('tracker', [
       const t = await setup();
       try {
         t.set('fn', F); t.set('a', '0'); t.set('b', '24');
+        t.set('X', 'tid'); t.set('Y', 'pris');
         if (!(await t.form.run())) throw new Error('run failed');
+        ggb.setMode(2);
         const orig = window.confirm;
         window.confirm = () => true;
         try { document.getElementById('new-task').click(); } finally { window.confirm = orig; }
         const s = runTracker.serialize();
-        if (s.token || Object.keys(s.owned).length || Object.keys(s.labels).length || Object.keys(s.lists).length) {
+        if (s.token || Object.keys(s.owned).length || Object.keys(s.labels).length || Object.keys(s.lists).length || Object.keys(s.axes || {}).length) {
           throw new Error('tracker not cleared: ' + JSON.stringify(s));
         }
+        // Items 1 and 6: no axis labels, and the Flytt tool is active.
+        const ax = ggb.getAxisLabels();
+        if (ax.x !== '' || ax.y !== '') throw new Error('axis labels not cleared: ' + JSON.stringify(ax));
+        if (ggb.axesAtEdge().x || ggb.axesAtEdge().y) throw new Error('axes still at the edge');
+        if (ggb.getMode() !== 0) throw new Error('mode after Ny oppgave: ' + ggb.getMode());
       } finally { t.done(); }
     },
   },
