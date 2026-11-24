@@ -5,6 +5,13 @@ const { pathToFileURL } = require('node:url');
 
 const SELFTEST = process.argv.includes('--selftest');
 const SELFTEST_TIMEOUT_MS = 90000;
+// A selftest gets its own empty profile, so the student's saved settings (e.g. decimals) and
+// autosave can neither change the results nor be touched by the tests.
+if (SELFTEST) {
+  const dir = path.join(require('node:os').tmpdir(), 'hexgebra-selftest-profile');
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* reused as is */ }
+  app.setPath('userData', dir);
+}
 const APP_ROOT = app.isPackaged ? app.getAppPath() : path.resolve(__dirname, '..');
 // In the packaged app the GeoGebra bundle is asarUnpack'ed next to app.asar.
 const UNPACKED_ROOT = app.isPackaged ? APP_ROOT + '.unpacked' : APP_ROOT;
