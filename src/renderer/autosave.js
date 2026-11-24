@@ -3,6 +3,7 @@
 // still replace their own objects.
 import { getBase64, setBase64, getApplet, newConstruction } from './ggb.js';
 import * as runTracker from './runTracker.js';
+import { askUser } from './dialog.js';
 
 const INTERVAL_MS = 30000;
 let lastWritten = null;
@@ -54,7 +55,7 @@ export async function startAutosave(onRestored) {
     const saved = await window.hexgebra.autosaveRead();
     if (saved && saved.b64) {
       if (await restoreSaved(saved.b64, saved.meta)) {
-        if (confirm('Vil du hente tilbake det du jobbet med sist?')) {
+        if (await askUser({ text: 'Vil du hente tilbake det du jobbet med sist?', yes: 'Hent tilbake', no: 'Start tomt' })) {
           if (onRestored) onRestored();
         } else {
           newConstruction();

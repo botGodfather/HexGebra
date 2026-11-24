@@ -5,6 +5,7 @@ import * as runTracker from './runTracker.js';
 import { restoreSaved } from './autosave.js';
 import { RESTORE_ERROR } from './ui.js';
 import { mountPanel } from './selftestPanel.js';
+import { setDialogAnswerForTest } from './dialog.js';
 
 const F = '-0,5x^2 + 12x + 20';
 
@@ -92,10 +93,9 @@ registerCases('tracker', [
         form.setRows([[0, 3], [1, 5], [2, 7]]);
         if (!(await form.run())) throw new Error('first run failed');
         await ggb.setBase64(other); // a different file, opened through GeoGebra
-        const orig = window.confirm;
         let asked = 0;
-        window.confirm = () => { asked++; return false; };
-        try { await form.run(); } finally { window.confirm = orig; }
+        setDialogAnswerForTest(() => { asked++; return false; });
+        try { await form.run(); } finally { setDialogAnswerForTest(null); }
         if (asked !== 1) throw new Error('did not ask before replacing the opened file\'s cells');
         if (ggb.value('A1') !== 100 || ggb.getApplet().getDefinitionString('liste1').includes('A3')) throw new Error('opened file was changed');
       } finally { t.done(); }
@@ -182,9 +182,11 @@ registerCases('tracker', [
         t.set('X', 'tid'); t.set('Y', 'pris');
         if (!(await t.form.run())) throw new Error('run failed');
         ggb.setMode(2);
-        const orig = window.confirm;
-        window.confirm = () => true;
-        try { document.getElementById('new-task').click(); } finally { window.confirm = orig; }
+        setDialogAnswerForTest(() => true);
+        try {
+          document.getElementById('new-task').click();
+          await new Promise((r) => setTimeout(r, 100)); // the click handler is async
+        } finally { setDialogAnswerForTest(null); }
         const s = runTracker.serialize();
         if (s.token || Object.keys(s.owned).length || Object.keys(s.labels).length || Object.keys(s.lists).length || Object.keys(s.axes || {}).length) {
           throw new Error('tracker not cleared: ' + JSON.stringify(s));

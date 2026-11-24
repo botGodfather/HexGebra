@@ -3,6 +3,7 @@
 import * as ggb from '../ggb.js';
 import * as runTracker from '../runTracker.js';
 import { registerQuestion } from '../tasks.js';
+import { askUser } from '../dialog.js';
 import { safeRun, applyAxisLabels, showView, symbolBar, markMath, readNumberText } from '../ui.js';
 import { getDecimals } from '../settings.js';
 import { parsePastedTableDetailed, displayExpression } from '../../lib/format.js';
@@ -174,7 +175,7 @@ export function createRegressionForm(container, env, formId = 'regresjon') {
       runTracker.ensureSession();
       const mine = new Set(runTracker.labelsOf(formId));
       const targets = regressionCells(rows).map((c) => c.split('=')[0]);
-      if (targets.some((c) => ggb.exists(c) && !mine.has(c)) && !confirm(OVERWRITE_QUESTION)) return false;
+      if (targets.some((c) => ggb.exists(c) && !mine.has(c)) && !(await askUser({ text: OVERWRITE_QUESTION, yes: 'Erstatt', no: 'Avbryt', danger: true }))) return false;
     } catch (e) {
       console.error(e);
       err.show('GeoGebra er ikke klar.');

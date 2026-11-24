@@ -65,3 +65,16 @@ body { display: flex; }
 #sidebar .run-btn:hover:not(:disabled) { background: #1f4f99; }
 #sidebar .run-btn:disabled { opacity: 0.6; cursor: wait; }
 #sidebar .panel > .sentences { padding-bottom: 12px; }
+
+/* In-app dialog (dialog.js): dims the whole window, so nothing behind it can be clicked. */
+.dialog-backdrop { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.45); font-family: system-ui, "Segoe UI", sans-serif; }
+.dialog { width: 360px; max-width: calc(100vw - 32px); box-sizing: border-box; background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 16px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3); color: #222; font-size: 14px; }
+.dialog-text { margin: 0 0 16px; line-height: 1.4; }
+.dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.dialog-buttons button { font: inherit; padding: 6px 12px; cursor: pointer; border: 1px solid #c8c8c8; border-radius: 4px; background: #fff; color: #222; }
+.dialog-buttons button:hover { background: #eef3fb; }
+.dialog-buttons button.primary { background: #2a62b8; border-color: #2a62b8; color: #fff; }
+.dialog-buttons button.primary:hover { background: #1f4f99; }
+.dialog-buttons button.danger { background: #b00020; border-color: #b00020; color: #fff; }
+.dialog-buttons button.danger:hover { background: #8e001a; }
+.dialog-buttons button:focus-visible { outline: 2px solid #2a62b8; outline-offset: 2px; }

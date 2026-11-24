@@ -4,6 +4,7 @@ import { registerCases } from '../selftest.js';
 import * as ggb from '../ggb.js';
 import * as runTracker from '../runTracker.js';
 import { mountPanel } from '../selftestPanel.js';
+import { setDialogAnswerForTest } from '../dialog.js';
 
 async function setup() {
   const t = await mountPanel();
@@ -21,12 +22,11 @@ function graphIn(r) {
   return { host: r.host, run: (id, values) => r.t.run(id, values) };
 }
 
-// Replaces window.confirm for one block; answer 'never' means the form must not ask.
+// Replaces the dialog for one block; answer 'never' means the form must not ask.
 async function withConfirm(answer, fn) {
-  const orig = window.confirm;
   const asked = [];
-  window.confirm = (q) => { asked.push(q); if (answer === 'never') throw new Error('confirm was called: ' + q); return answer; };
-  try { await fn(); } finally { window.confirm = orig; }
+  setDialogAnswerForTest((q) => { asked.push(q); if (answer === 'never') throw new Error('dialog was asked: ' + q); return answer; });
+  try { await fn(); } finally { setDialogAnswerForTest(null); }
   return asked;
 }
 

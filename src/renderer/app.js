@@ -5,6 +5,8 @@ import * as runTracker from './runTracker.js';
 import { captureGgb } from './screenshot.js';
 import { startAutosave, writeEmpty, flushOnClose } from './autosave.js';
 import { createPanel } from './panel.js';
+import { askUser } from './dialog.js';
+import './dialog.selftest.js';
 // Questions 1-10 (each registers itself).
 import './tasks/graph.js';
 import './tasks/extremum.js';
@@ -65,8 +67,8 @@ const newBtn = document.createElement('button');
 newBtn.type = 'button';
 newBtn.id = 'new-task';
 newBtn.textContent = 'Ny oppgave';
-newBtn.addEventListener('click', () => {
-  if (!confirm('Vil du starte en ny oppgave? Alt i GeoGebra blir slettet.')) return;
+newBtn.addEventListener('click', async () => {
+  if (!(await askUser({ text: 'Vil du starte en ny oppgave? Alt i GeoGebra blir slettet.', yes: 'Ja, start på nytt', no: 'Avbryt', danger: true }))) return;
   newConstruction();
   setRounding(getDecimals());
   setAxisLabels('', '');
