@@ -17,7 +17,7 @@ export function resolveFunction(formId, combo, a, b) {
   if (r.kind === 'existing') return r.name;
   let name = runTracker.ownedFunction(formId);
   if (!name || !ggb.exists(name)) name = nextFunctionName(ggb.functionNames());
-  if (!ggb.cmd(defineFunction(name, normalizeExpression(r.expr), a, b))) throw new Error('GeoGebra avviste funksjonen');
+  ggb.cmd(defineFunction(name, normalizeExpression(r.expr), a, b));
   runTracker.setOwnedFunction(formId, name);
   return name;
 }
@@ -64,7 +64,9 @@ export function createGraphForm(container, formId = 'funksjon') {
     let out = null;
     const ok = await safeRun(err, () => {
       runTracker.begin(formId);
+      const failures = ggb.cmdFailureCount();
       const name = resolveFunction(formId, combo, a, b);
+      if (ggb.cmdFailureCount() !== failures) return false; // GeoGebra rejected the function: stop before drawing anything
       const ys = [];
       for (let i = 0; i <= SAMPLES; i++) ys.push(ggb.value(`${name}(${a + ((b - a) * i) / SAMPLES})`));
       const v = viewBox(a, b, ys);
