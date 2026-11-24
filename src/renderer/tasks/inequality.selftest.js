@@ -33,6 +33,9 @@ registerCases('inequality', [
     run: () => withPanel(async (t) => {
       if (!(await t.run('ulikhet', { fn: 'x^2', a: '-5', b: '5', iop: 'le', ik: '0' }))) throw new Error('run failed: ' + t.error());
       if (t.sentence() !== 'f(x) er høyst 0 bare når x = 0.') throw new Error('x^2 ≤ 0: ' + t.sentence());
+      if (!(await t.run('ulikhet', { fn: 'x^2+5*10^(-8)' }))) throw new Error('run failed: ' + t.error());
+      if (t.sentence() !== 'f(x) er aldri høyst 0 for x fra -5 til 5.') throw new Error('near miss: ' + t.sentence());
+      t.set('fn', 'x^2');
       if (!(await t.run('ulikhet', { iop: 'gt' }))) throw new Error('run failed: ' + t.error());
       if (t.sentence() !== 'f(x) er over 0 når x er mellom -5 og 5 (men ikke x = 0). Det er et intervall på 10.') throw new Error('x^2 > 0: ' + t.sentence());
       if (!(await t.run('ulikhet', { iop: 'ge' }))) throw new Error('run failed: ' + t.error());

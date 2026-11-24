@@ -355,7 +355,7 @@ export function exponentialPointsSentence({ name, x1, y1, x2, y2, a, b, d, X, Y 
   let main = `Vekstfaktoren er b = (${ex(y2)}/${ex(y1)})^(1/${dx}) ${eq} ${B}, altså ${change || 'ingen endring'} per x.`;
   const A = x1 === 0 ? { s: ex(y1), exact: true } : shownValue(a, d);
   if (x1 !== 0) main += ` Startverdien er a = ${ex(y1)}/b^${par(ex(x1))} ${A.exact ? '=' : '≈'} ${A.s}.`;
-  main += ` Funksjonen er ${name}(x) = ${A.s} · ${B}ˣ.`;
+  main += ` Funksjonen er ${name}(x) ${A.exact && eq === '=' ? '=' : '≈'} ${A.s} · ${B}ˣ.`;
   if (change && (X || Y)) main += ` ${perStep(Y, X, `${pct > 0 ? 'øker' : 'synker'} med ${P} %`)}`;
   return { main, examples: ['Jeg har brukt formelen b = (y₂/y₁)^(1/(x₂ − x₁)) for vekstfaktoren.'] };
 }

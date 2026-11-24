@@ -33,6 +33,14 @@ test('crossings at interval ends are not named; a midpoint on a missed touch doe
   assert.equal(t.none, true);
 });
 
+test('a near miss is not a solution: x^2 + 5e-8 is never at most 0', () => {
+  const diffAt = (x) => x * x + 5e-8;
+  const r = solveInequality({ lo: -5, hi: 5, crossings: [0], diffAt, op: 'le' });
+  assert.equal(r.none, true);
+  assert.equal(inequalitySentence({ left: 'f(x)', right: '0', op: 'le', ...r, lo: -5, hi: 5, d: 2 }).main,
+    'f(x) er aldri høyst 0 for x fra -5 til 5.');
+});
+
 test('always and never', () => {
   const all = solveInequality({ lo: 0, hi: 10, crossings: [], diffAt: (x) => x + 1, op: 'gt' });
   assert.deepEqual(all.intervals, [[0, 10]]);

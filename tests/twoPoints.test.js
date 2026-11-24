@@ -49,11 +49,15 @@ test('exponential sentence', () => {
   const b = (340000 / 290000) ** (1 / 8);
   const p = { name: 'f', x1: 0, y1: 290000, x2: 8, y2: 340000, a: 290000, b, d: 2 };
   assert.equal(exponentialPointsSentence(p).main,
-    'Vekstfaktoren er b = (340000/290000)^(1/8) ≈ 1,0201, altså en økning på 2,01 % per x. Funksjonen er f(x) = 290000 · 1,0201ˣ.');
+    'Vekstfaktoren er b = (340000/290000)^(1/8) ≈ 1,0201, altså en økning på 2,01 % per x. Funksjonen er f(x) ≈ 290000 · 1,0201ˣ.');
   assert.ok(exponentialPointsSentence({ ...p, X: 'måneder', Y: 'prisen' }).main.endsWith(
-    'Funksjonen er f(x) = 290000 · 1,0201ˣ. Det betyr at prisen øker med 2,01 % for hver gang måneder øker med 1.'));
+    'Funksjonen er f(x) ≈ 290000 · 1,0201ˣ. Det betyr at prisen øker med 2,01 % for hver gang måneder øker med 1.'));
   assert.equal(exponentialPointsSentence({ name: 'g', x1: 1, y1: 200, x2: 3, y2: 50, a: 400, b: 0.5, d: 2 }).main,
     'Vekstfaktoren er b = (50/200)^(1/(3 − 1)) = 0,5, altså en nedgang på 50 % per x. Startverdien er a = 200/b^1 = 400. Funksjonen er g(x) = 400 · 0,5ˣ.');
+  // (1, 3) to (3, 7): a and b both rounded.
+  const b2 = Math.sqrt(7 / 3);
+  assert.ok(exponentialPointsSentence({ name: 'f', x1: 1, y1: 3, x2: 3, y2: 7, a: 3 / b2, b: b2, d: 2 }).main
+    .endsWith('Startverdien er a = 3/b^1 ≈ 1,96. Funksjonen er f(x) ≈ 1,96 · 1,5275ˣ.'));
   assert.equal(exponentialPointsSentence({ name: 'g', x1: 0, y1: 5, x2: 2, y2: 5, a: 5, b: 1, d: 2 }).main,
     'Vekstfaktoren er b = (5/5)^(1/2) = 1, altså ingen endring per x. Funksjonen er g(x) = 5 · 1ˣ.');
 });

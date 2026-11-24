@@ -5,7 +5,7 @@ import { withPanel, near } from '../selftestPanel.js';
 
 const PTS = { p1x: '0', p1y: '290000', p2x: '8', p2y: '340000' };
 const LIN = 'Stigningstallet er a = (340000 − 290000)/(8 − 0) = 6250, og konstantleddet er b = 290000. Funksjonen er f(x) = 6250x + 290000. Det betyr at y øker med 6250 for hver gang x øker med 1.';
-const EXP = 'Vekstfaktoren er b = (340000/290000)^(1/8) ≈ 1,0201, altså en økning på 2,01 % per x. Funksjonen er f(x) = 290000 · 1,0201ˣ.';
+const EXP = 'Vekstfaktoren er b = (340000/290000)^(1/8) ≈ 1,0201, altså en økning på 2,01 % per x. Funksjonen er f(x) ≈ 290000 · 1,0201ˣ.';
 
 registerCases('twoPoints', [
   {
@@ -40,7 +40,7 @@ registerCases('twoPoints', [
       near(ggb.value('f(1)') / ggb.value('f(0)'), (340000 / 290000) ** (1 / 8), 1e-12, 'factor');
       if (!(await t.run('topunkt', { tpmodel: 'begge' }))) throw new Error('both failed: ' + t.error());
       const texts = t.texts();
-      if (texts[0] !== LIN || texts[1] !== EXP.replace('f(x) = 290', 'g(x) = 290')) throw new Error('texts: ' + JSON.stringify(texts));
+      if (texts[0] !== LIN || texts[1] !== EXP.replace('f(x) ≈ 290', 'g(x) ≈ 290')) throw new Error('texts: ' + JSON.stringify(texts));
       if (JSON.stringify(ggb.functionNames().sort()) !== '["f","g"]') throw new Error('functions: ' + ggb.functionNames());
       near(ggb.value('g(8)'), 340000, 1e-6, 'g(8)');
       if (!(await t.run('topunkt', { tpmodel: 'lineær', name: 'K', X: 'antall måneder', Y: 'prisen' }))) throw new Error('rerun failed: ' + t.error());

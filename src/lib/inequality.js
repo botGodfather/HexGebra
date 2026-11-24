@@ -33,11 +33,14 @@ export function solveInequality({ lo, hi, crossings, diffAt, op }) {
   // Every x in [lo, hi] where f(x) = k: the crossings, and a range end where f is k.
   const zeros = [];
   const addZero = (x) => { if (!zeros.some((z) => Math.abs(z - x) <= tol)) zeros.push(x); };
+  // A reported crossing or touch counts only if f(x) = k there (a near miss, e.g. the minimum of
+  // x^2 + 5e-8 against 0, is not a solution).
+  const isZero = (x) => { const dv = diffAt(x); return Number.isFinite(dv) && Math.abs(dv) < ZERO; };
   for (const x of [...crossings].filter(Number.isFinite)) {
-    if (x < lo - tol || x > hi + tol) continue;
+    if (x < lo - tol || x > hi + tol || !isZero(x)) continue;
     addZero(Math.abs(x - lo) <= tol ? lo : Math.abs(x - hi) <= tol ? hi : x);
   }
-  for (const x of [lo, hi]) { const dv = diffAt(x); if (Number.isFinite(dv) && Math.abs(dv) < ZERO) addZero(x); }
+  for (const x of [lo, hi]) if (isZero(x)) addZero(x);
   zeros.sort((p, q) => p - q);
 
   const cuts = zeros.filter((x) => x > lo && x < hi);

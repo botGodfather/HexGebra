@@ -108,7 +108,7 @@ registerQuestion({
           for (const l of ggb.tryCmdLabels(`Extremum(${diffExpr}, ${ggbNumber(lo)}, ${ggbNumber(hi)})`)) {
             const x = api.getXcoord(l);
             const y = api.getYcoord(l);
-            if (api.isDefined(l) && Number.isFinite(x) && Number.isFinite(y) && Math.abs(y) < 1e-7) xs.push(x);
+            if (api.isDefined(l) && Number.isFinite(x) && Number.isFinite(y) && Math.abs(y) < 1e-9) xs.push(x);
             try { if (api.exists(l)) api.deleteObject(l); } catch { /* ignore */ }
           }
           const r = solveInequality({ lo, hi, crossings: xs, diffAt, op: p.op });
