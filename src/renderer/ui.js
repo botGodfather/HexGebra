@@ -45,7 +45,11 @@ export function symbolBar(fallback) {
     btn.tabIndex = -1;
     btn.addEventListener('mousedown', (e) => e.preventDefault());
     btn.addEventListener('click', () => {
-      const target = usable(lastMath) ? lastMath : (typeof fallback === 'function' ? fallback() : fallback);
+      // The focused math field first (it keeps focus, as mousedown is cancelled; this also works when
+      // the window itself has no focus and no focus event fired), then the one that had focus last.
+      const active = document.activeElement;
+      const focused = active && active.classList && active.classList.contains('math') ? active : null;
+      const target = [focused, lastMath].find(usable) || (typeof fallback === 'function' ? fallback() : fallback);
       if (!usable(target)) return;
       const r = insertSymbol({ value: target.value, start: target.selectionStart, end: target.selectionEnd }, sym);
       target.value = r.value;
