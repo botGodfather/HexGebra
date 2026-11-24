@@ -1,0 +1,68 @@
+// Selftest helper: a fresh construction and a fresh sidebar panel in a detached host, driven like a
+// student would: pick a card, fill in fields, click "Gjør det i GeoGebra".
+import * as ggb from './ggb.js';
+import * as runTracker from './runTracker.js';
+import { createPanel } from './panel.js';
+
+let count = 0;
+
+export async function mountPanel({ fresh = true } = {}) {
+  await ggb.whenReady();
+  if (fresh) {
+    ggb.newConstruction();
+    ggb.setRounding(2);
+    runTracker.reset();
+  }
+  const host = document.createElement('div');
+  host.className = 'selftest-host';
+  document.body.append(host);
+  const panel = createPanel(host, { prefix: `st${++count}` });
+  const q = (key) => {
+    const el = host.querySelector(`[data-field="${key}"]`);
+    if (!el) throw new Error(`no field ${key}`);
+    return el;
+  };
+  const t = {
+    host,
+    panel,
+    field: q,
+    set(key, v) { q(key).value = v; },
+    // Fills several fields: t.fill({ fn: 'x^2', a: '0' }).
+    fill(values) { for (const [k, v] of Object.entries(values)) q(k).value = v; },
+    pick(id) {
+      const head = host.querySelector(`[data-question="${id}"] .card-head`);
+      if (!head) throw new Error(`no card ${id}`);
+      head.click();
+      if (panel.selected !== id) throw new Error(`card ${id} not selected`);
+    },
+    // Clicks the button and waits for the run.
+    async click() {
+      host.querySelector('[data-action="run"]').click();
+      return panel.lastRun;
+    },
+    // pick + fill + click
+    async run(id, values = {}) {
+      t.pick(id);
+      t.fill(values);
+      return t.click();
+    },
+    question: (id) => panel.question(id),
+    sentence: () => host.querySelector('.panel > .sentences p')?.textContent || '',
+    sentences: () => host.querySelector('.panel > .sentences').textContent,
+    texts: () => [...host.querySelectorAll('.panel > .sentences .sentence p')].map((p) => p.textContent),
+    error: () => host.querySelector('.panel > .error-line').textContent,
+    errorShown: () => !host.querySelector('.panel > .error-line').hidden,
+    done: () => host.remove(),
+  };
+  return t;
+}
+
+export function near(actual, expected, tol, what) {
+  if (!(Math.abs(actual - expected) <= tol)) throw new Error(`${what}: expected ${expected}, got ${actual}`);
+}
+
+// Runs fn with a panel and always removes it.
+export async function withPanel(fn, opts) {
+  const t = await mountPanel(opts);
+  try { await fn(t); } finally { t.done(); }
+}

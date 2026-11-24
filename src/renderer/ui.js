@@ -2,23 +2,73 @@
 import * as ggb from './ggb.js';
 import { getDecimals } from './settings.js';
 import * as runTracker from './runTracker.js';
-import { parseNumber, stripFunctionPrefix, validateFunctionName } from '../lib/format.js';
+import {
+  parseNumber, stripFunctionPrefix, validateFunctionName, isNumberExpression, normalizeExpression,
+} from '../lib/format.js';
+import { SYMBOLS, insertSymbol } from '../lib/symbols.js';
 
-function h(tag, props = {}, ...kids) {
+export function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
   Object.assign(el, props);
   el.append(...kids);
   return el;
 }
 
-function field(label, input, hint) {
+export function field(label, input, hint) {
   const wrap = h('div', { className: 'field' }, h('label', { htmlFor: input.id, textContent: label }), input);
   if (hint) wrap.append(h('div', { className: 'hint', textContent: hint }));
   return wrap;
 }
 
-export function functionCombo(id, label) {
-  const input = h('input', { id, type: 'text', autocomplete: 'off' });
+export const FUNCTION_HINT = 'Skriv x^2 for x². Komma eller punktum går bra.';
+
+// The math field that last had focus: the symbol buttons insert there.
+let lastMath = null;
+
+// Marks input as a math field (the symbol buttons may insert into it).
+export function markMath(input) {
+  input.classList.add('math');
+  input.addEventListener('focus', () => { lastMath = input; });
+  return input;
+}
+
+const usable = (el) => !!el && el.isConnected && !el.disabled && el.offsetParent !== null;
+
+// A row of symbol buttons (π, x², √, ...). A button inserts at the cursor of the math field that last
+// had focus, or of fallback (an input, or a function returning one) if that field is hidden or
+// disabled. mousedown is cancelled, so the field keeps its focus and cursor.
+export function symbolBar(fallback) {
+  const bar = h('div', { className: 'symbol-bar' });
+  for (const sym of SYMBOLS) {
+    const btn = h('button', { type: 'button', className: 'sym', textContent: sym.label, title: sym.title });
+    btn.dataset.symbol = sym.label;
+    btn.tabIndex = -1;
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    btn.addEventListener('click', () => {
+      const target = usable(lastMath) ? lastMath : (typeof fallback === 'function' ? fallback() : fallback);
+      if (!usable(target)) return;
+      const r = insertSymbol({ value: target.value, start: target.selectionStart, end: target.selectionEnd }, sym);
+      target.value = r.value;
+      target.focus();
+      target.setSelectionRange(r.start, r.end);
+      lastMath = target;
+      target.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    bar.append(btn);
+  }
+  return bar;
+}
+
+// A number typed in a field: a plain number ("1,5"), or a number expression with symbols ("π/2",
+// "sqrt(2)", "5%") worked out by GeoGebra. NaN if it is neither (or GeoGebra is not ready).
+export function readNumberText(text) {
+  const n = parseNumber(text);
+  if (Number.isFinite(n) || !isNumberExpression(text)) return n;
+  try { return ggb.evalNumber(normalizeExpression(text)); } catch { return NaN; }
+}
+
+export function functionCombo(id, label, hint = FUNCTION_HINT) {
+  const input = markMath(h('input', { id, type: 'text', autocomplete: 'off', spellcheck: false }));
   const list = h('datalist', { id: id + '-list' });
   input.setAttribute('list', list.id);
   input.addEventListener('focus', () => {
@@ -26,10 +76,13 @@ export function functionCombo(id, label) {
     try { names = ggb.functionNames(); } catch { /* applet not ready */ }
     list.replaceChildren(...names.map((n) => h('option', { value: n })));
   });
-  const el = field(label, input, 'Skriv f.eks. -0,5x^2 + 12x + 20, eller velg en funksjon som finnes');
-  el.append(list);
+  const el = field(label, input);
+  el.append(list, symbolBar(input));
+  if (hint) el.append(h('div', { className: 'hint', textContent: hint }));
   return {
     el,
+    input,
+    isEmpty() { return input.value.trim() === ''; },
     // An existing function is picked by its name ("f", or "f(x)"). Anything else is a new expression;
     // a typed "g(x) =" or "y =" in front of it is dropped.
     read() {
@@ -43,25 +96,41 @@ export function functionCombo(id, label) {
   };
 }
 
-export function numberField(id, label, defaultValue) {
-  const input = h('input', { id, type: 'text', inputMode: 'decimal', autocomplete: 'off' });
+// A number field. With math: true it is a math field (symbol buttons may insert into it) and reads
+// number expressions such as π/2 through GeoGebra; otherwise only plain numbers are read.
+export function numberField(id, label, defaultValue, { math = false, key } = {}) {
+  const input = h('input', { id, type: 'text', inputMode: 'decimal', autocomplete: 'off', spellcheck: false });
+  if (key) input.dataset.field = key;
+  if (math) markMath(input);
   if (defaultValue !== undefined && defaultValue !== null) input.value = String(defaultValue).replace('.', ',');
   return {
     el: field(label, input),
-    read() { return parseNumber(input.value); },
+    input,
+    isEmpty() { return input.value.trim() === ''; },
+    read() { return math ? readNumberText(input.value) : parseNumber(input.value); },
   };
 }
 
-export function contextFields(idPrefix = 'ctx') {
-  const x = h('input', { id: `${idPrefix}-ctx-x`, type: 'text', placeholder: 'f.eks. antall år etter 2020', autocomplete: 'off' });
-  const y = h('input', { id: `${idPrefix}-ctx-y`, type: 'text', placeholder: 'f.eks. antall innbyggere', autocomplete: 'off' });
-  x.dataset.field = 'X';
-  y.dataset.field = 'Y';
-  const el = h('div', { className: 'context' },
-    h('div', { className: 'context-title', textContent: 'Hva betyr x og y? (valgfritt)' }),
-    field('Navn på x-aksen', x), field('Navn på y-aksen', y));
+// Two fields side by side.
+export function pair(...fields) {
+  return h('div', { className: 'pair' }, ...fields.map((f) => f.el || f));
+}
+
+// "Navn på x-aksen" / "Navn på y-aksen". keys are the data-field names; side: true puts them side by
+// side without the title (the function section).
+export function contextFields(idPrefix = 'ctx', { keys = ['X', 'Y'], side = false } = {}) {
+  const x = h('input', { id: `${idPrefix}-ctx-x`, type: 'text', placeholder: side ? 'f.eks. år' : 'f.eks. antall år etter 2020', autocomplete: 'off' });
+  const y = h('input', { id: `${idPrefix}-ctx-y`, type: 'text', placeholder: side ? 'f.eks. kroner' : 'f.eks. antall innbyggere', autocomplete: 'off' });
+  x.dataset.field = keys[0];
+  y.dataset.field = keys[1];
+  const el = side
+    ? h('div', { className: 'context' }, pair(field('Navn på x-aksen', x), field('Navn på y-aksen', y)))
+    : h('div', { className: 'context' },
+      h('div', { className: 'context-title', textContent: 'Hva betyr x og y? (valgfritt)' }),
+      field('Navn på x-aksen', x), field('Navn på y-aksen', y));
   return {
     el,
+    inputs: [x, y],
     read() {
       const out = {};
       if (x.value.trim()) out.X = x.value.trim();
@@ -92,6 +161,7 @@ export function functionNameField(id, label = 'Navn på funksjonen', key = 'name
   input.dataset.field = key;
   return {
     el: field(label, input),
+    input,
     read() { return input.value.trim().replace(/\s*\(\s*x\s*\)\s*$/, ''); },
   };
 }
@@ -124,6 +194,7 @@ export function sentenceBox() {
   }
   return {
     el,
+    clear() { el.replaceChildren(); },
     show({ main, examples }) {
       el.replaceChildren(row(main));
       if (examples && examples.length) {

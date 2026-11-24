@@ -1,20 +1,26 @@
 import { loadGeoGebra, getApplet, cmd, valueString, del, newConstruction, setRounding, setMode, getMode, setAxisLabels, setAxesAtEdge } from './ggb.js';
 import { registerCases, runAll } from './selftest.js';
 import { getDecimals as readDecimals, saveDecimals } from './settings.js';
-import { getTasks } from './tasks.js';
 import * as runTracker from './runTracker.js';
 import { captureGgb } from './screenshot.js';
 import { startAutosave, writeEmpty, flushOnClose } from './autosave.js';
+import { createPanel } from './panel.js';
+// Questions 1-10 (each registers itself).
 import './tasks/graph.js';
-import './tasks/graph.selftest.js';
-import './tasks/intersection.js';
-import './tasks/intersection.selftest.js';
 import './tasks/extremum.js';
-import './tasks/extremum.selftest.js';
-import './tasks/growth.js';
-import './tasks/growth.selftest.js';
+import './tasks/rate.js';
+import './tasks/intersection.js';
 import './tasks/regression.js';
+import './tasks/growth.js';
+import './tasks/equations.js';
+import './tasks/graph.selftest.js';
+import './tasks/extremum.selftest.js';
+import './tasks/rate.selftest.js';
+import './tasks/intersection.selftest.js';
 import './tasks/regression.selftest.js';
+import './tasks/growth.selftest.js';
+import './tasks/equations.selftest.js';
+import './panel.selftest.js';
 import './screenshot.selftest.js';
 import './tracker.selftest.js';
 import './shell.selftest.js';
@@ -42,6 +48,7 @@ for (let n = 0; n <= 4; n++) decimalSelect.add(new Option(String(n), String(n)))
 decimalSelect.value = String(getDecimals());
 // Sentences already shown were rounded with the old setting and would disagree with GeoGebra.
 function clearShownSentences() {
+  if (panel) panel.clearSentences();
   document.querySelectorAll('#task-host .sentences').forEach((el) => el.replaceChildren());
 }
 
@@ -52,10 +59,7 @@ decimalSelect.addEventListener('change', () => {
 });
 ready.then(() => setRounding(getDecimals())).catch(() => {});
 
-const taskSelect = document.createElement('select');
-taskSelect.id = 'task-picker';
-const tasks = getTasks();
-for (const t of tasks) taskSelect.add(new Option(t.title, t.id));
+let panel = null;
 
 const newBtn = document.createElement('button');
 newBtn.type = 'button';
@@ -69,7 +73,7 @@ newBtn.addEventListener('click', () => {
   setAxesAtEdge(false, false);
   setMode(0); // GeoGebra keeps the last tool across a new construction
   runTracker.reset();
-  mountTask();
+  mountPanel();
   writeEmpty();
 });
 
@@ -96,20 +100,23 @@ shotBtn.addEventListener('click', async () => {
 
 const header = document.createElement('div');
 header.className = 'header';
-header.append(shotBtn, shotMsg, labelled('Oppgave', taskSelect), labelled('Desimaler', decimalSelect), newBtn);
+const headerRow = document.createElement('div');
+headerRow.className = 'header-row';
+headerRow.append(shotBtn, labelled('Desimaler', decimalSelect), newBtn);
+header.append(headerRow, shotMsg);
 
 const taskHost = document.createElement('div');
 taskHost.id = 'task-host';
 
-function mountTask() {
+// "Ny oppgave" empties the fields; the selected question stays.
+function mountPanel() {
+  const selected = panel ? panel.selected : undefined;
   taskHost.replaceChildren();
-  const task = getTasks().find((t) => t.id === taskSelect.value);
-  if (task) task.mount(taskHost);
+  panel = createPanel(taskHost, { prefix: 'hx', selected });
 }
-taskSelect.addEventListener('change', mountTask);
 
 sidebar.append(header, taskHost);
-mountTask();
+mountPanel();
 
 // Startup ends with the Flytt (Move) tool active: a restored construction or GeoGebra's own default
 // could leave another tool (e.g. Linje) selected.
@@ -156,6 +163,8 @@ registerCases('core', [
 ]);
 
 window.__hexgebraSelftest = runAll;
+// The sidebar's panel (the selftests drive it like a student would).
+window.__hexgebraPanel = () => panel;
 window.__hexgebraStartup = startup;
 // Main calls this when the window closes, for one last autosave.
 window.__hexgebraFlush = flushOnClose;

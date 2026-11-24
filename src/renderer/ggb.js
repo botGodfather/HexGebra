@@ -147,6 +147,24 @@ export function cmdLabels(command) {
   return String(r).split(',').map((s) => s.trim()).filter(Boolean);
 }
 export function value(exprOrName) { return getApplet().getValue(exprOrName); }
+
+const NUM_TMP = 'hexgebraTall';
+// The value of a number expression such as "π/2" or "sqrt(2)", or NaN. getValue() returns 0 for an
+// expression it cannot read, so the expression is defined as a temporary object instead, checked to
+// be a defined number, read and deleted. A refusal here is not counted as a failed command.
+export function evalNumber(expr) {
+  const a = getApplet();
+  try {
+    if (!a.evalCommand(`${NUM_TMP}=${expr}`)) return NaN;
+    if (a.getObjectType(NUM_TMP) !== 'numeric' || !a.isDefined(NUM_TMP)) return NaN;
+    const v = a.getValue(NUM_TMP);
+    return typeof v === 'number' && Number.isFinite(v) ? v : NaN;
+  } catch {
+    return NaN;
+  } finally {
+    try { if (a.exists(NUM_TMP)) a.deleteObject(NUM_TMP); } catch { /* ignore */ }
+  }
+}
 export function xy(label) { const a = getApplet(); return { x: a.getXcoord(label), y: a.getYcoord(label) }; }
 export function valueString(name) { return getApplet().getValueString(name); }
 export function exists(name) { return !!getApplet().exists(name); }

@@ -1,0 +1,62 @@
+// Selftests for questions 5 and 6 (gjennomsnittlig og momentan vekstfart) against real GeoGebra.
+import { registerCases } from '../selftest.js';
+import * as ggb from '../ggb.js';
+import { withPanel, near } from '../selftestPanel.js';
+
+registerCases('rate', [
+  {
+    name: 'average rate of x^2 from 1 to 3 is 4 (question 5)',
+    run: () => withPanel(async (t) => {
+      if (!(await t.run('snittvekst', { fn: 'x^2', x1: '1', x2: '3' }))) throw new Error('run failed: ' + t.error());
+      near(t.question('snittvekst').lastRate, 4, 1e-9, 'v');
+      const want = 'Den gjennomsnittlige vekstfarten fra x = 1 til x = 3 er 4. Det betyr at funksjonsverdien i gjennomsnitt økte med 4 per enhet på x-aksen i dette intervallet.';
+      if (t.sentence() !== want) throw new Error('sentence: ' + t.sentence());
+      const a = ggb.getApplet();
+      if (a.getDefinitionString('P_1').replace(/\s/g, '') !== '(1,f(1))') throw new Error('P_1 not symbolic: ' + a.getDefinitionString('P_1'));
+      if (a.getObjectType('s') !== 'line') throw new Error('no line s');
+      near(ggb.value('Slope(s)'), 4, 1e-9, 'slope of the line');
+      // Rerun replaces the question's own objects.
+      t.set('x2', '5');
+      if (!(await t.click())) throw new Error('rerun failed');
+      if (ggb.exists('P_3') || ggb.exists('s_1')) throw new Error('old objects kept: ' + ggb.allNames());
+      near(t.question('snittvekst').lastRate, 6, 1e-9, 'v after rerun');
+    }),
+  },
+  {
+    name: 'average rate: validation and an undefined end (question 5)',
+    run: () => withPanel(async (t) => {
+      if (await t.run('snittvekst', { fn: 'x^2', x1: '2', x2: '2' })) throw new Error('x1 = x2 accepted');
+      if (t.error() !== '«fra x =» og «til x =» må være to forskjellige tall.') throw new Error('message: ' + t.error());
+      if (!(await t.run('snittvekst', { fn: 'x^2', a: '0', b: '5', x1: '1', x2: '8', Y: 'prisen' }))) throw new Error('run failed');
+      if (t.error() !== 'Funksjonen er ikke definert for x = 8.') throw new Error('note: ' + t.error());
+      if (ggb.exists('P_1')) throw new Error('point drawn');
+      t.set('x2', '0');
+      if (!(await t.click())) throw new Error('run failed');
+      if (!t.sentence().includes('Det betyr at prisen i gjennomsnitt økte med 1 per enhet')) throw new Error('sentence: ' + t.sentence());
+    }),
+  },
+  {
+    name: 'instantaneous rate of x^2 at 3 is 6, with a tangent (question 6)',
+    run: () => withPanel(async (t) => {
+      if (!(await t.run('momentan', { fn: 'x^2', x0: '3', Y: 'arealet' }))) throw new Error('run failed: ' + t.error());
+      const q = t.question('momentan');
+      near(q.lastRate, 6, 1e-9, 'v');
+      if (!q.lastTangent || ggb.getApplet().getObjectType(q.lastTangent) !== 'line') throw new Error('no tangent');
+      near(ggb.value(`Slope(${q.lastTangent})`), 6, 1e-9, 'tangent slope');
+      if (t.sentence() !== 'Den momentane vekstfarten når x = 3 er 6. Det betyr at arealet økte med 6 per enhet på x-aksen akkurat da.') throw new Error('sentence: ' + t.sentence());
+      t.set('x0', '0');
+      if (!(await t.click())) throw new Error('rerun failed');
+      if (!t.sentence().endsWith('verken økte eller minket akkurat da.')) throw new Error('sentence: ' + t.sentence());
+      if (ggb.getApplet().getAllObjectNames('line').length !== 1) throw new Error('old tangent kept');
+    }),
+  },
+  {
+    name: 'instantaneous rate outside the domain is refused (question 6)',
+    run: () => withPanel(async (t) => {
+      if (!(await t.run('momentan', { fn: 'x^2', a: '0', b: '5', x0: '7' }))) throw new Error('run failed');
+      if (t.error() !== 'Funksjonen er ikke definert for x = 7.') throw new Error('note: ' + t.error());
+      if (/NaN/.test(t.sentences())) throw new Error('NaN shown');
+      if (ggb.getApplet().getAllObjectNames('line').length !== 0) throw new Error('tangent drawn');
+    }),
+  },
+]);

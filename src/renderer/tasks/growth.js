@@ -1,8 +1,11 @@
-// Task "Vekstfaktor / prosent": three small sections, each with its own button.
+// Question 9 "Vekstfaktor og prosent": three sections. "Gjør det i GeoGebra" runs every section that has
+// something filled in, in order, and shows their sentences together. Section 1 fills in the growth
+// factor for section 2. The question has its own axis-name and function-name fields (section 1 of the
+// sidebar is not used).
 import * as ggb from '../ggb.js';
 import * as runTracker from '../runTracker.js';
-import { registerTask } from '../tasks.js';
-import { numberField, contextFields, sentenceBox, errorLine, safeRun, functionNameField, applyAxisLabels, showView } from '../ui.js';
+import { registerQuestion } from '../tasks.js';
+import { numberField, contextFields, safeRun, functionNameField, applyAxisLabels, showView } from '../ui.js';
 import { getDecimals } from '../settings.js';
 import { factorFromPercent, valueAfter, percentChange } from '../../lib/growth.js';
 import { formatExact } from '../../lib/format.js';
@@ -11,11 +14,7 @@ import { growthFactorSentence, valueAfterSentence, percentChangeSentence } from 
 import { resolveFunction, newFunctionName } from './graph.js';
 
 const SAMPLES = 50;
-
-function tag(widget, key) {
-  const input = widget.el.querySelector('input');
-  if (input) input.dataset.field = key;
-}
+export const NOTHING_FILLED = 'Fyll ut minst én av de tre delene.';
 
 function section(key, title) {
   const el = document.createElement('div');
@@ -27,78 +26,62 @@ function section(key, title) {
   return el;
 }
 
-function button(text) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.textContent = text;
-  return btn;
-}
-
 // Stands in for a function combo: always a new expression, so resolveFunction defines it.
 function exprSource(expr) {
   return { read: () => ({ kind: 'new', expr }) };
 }
 
-export function createGrowthForm(container, formId = 'vekst') {
+export function createGrowthForm(container, env, formId = 'vekst') {
+  const p = env.prefix;
   // Context for sections 2 and 3 (x = what the periods count, y = what the value is). It also names the axes.
-  const ctx = contextFields(formId);
+  const ctx = contextFields(p, { keys: ['vX', 'vY'] });
 
   // (1) percent -> factor
   const s1 = section('factor', '1. Prosent til vekstfaktor');
-  const pField = numberField(`${formId}-p`, 'Prosent');
-  tag(pField, 'pct');
+  const pField = numberField(`${p}-p`, 'Prosent', undefined, { key: 'pct' });
   const dirWrap = document.createElement('div');
   dirWrap.className = 'field';
   const dirLabel = document.createElement('label');
-  dirLabel.htmlFor = `${formId}-dir`;
+  dirLabel.htmlFor = `${p}-dir`;
   dirLabel.textContent = 'Retning';
   const dir = document.createElement('select');
-  dir.id = `${formId}-dir`;
+  dir.id = `${p}-dir`;
   dir.dataset.field = 'dir';
   dir.add(new Option('Økning', 'opp'));
   dir.add(new Option('Nedgang', 'ned'));
   dirWrap.append(dirLabel, dir);
-  const btn1 = button('Finn vekstfaktor');
-  const err1 = errorLine();
-  const out1 = sentenceBox();
-  s1.append(pField.el, dirWrap, btn1, err1.el, out1.el);
+  s1.append(pField.el, dirWrap);
 
   // (2) value after n periods
   const s2 = section('value', '2. Verdi etter n perioder');
-  const startField = numberField(`${formId}-start`, 'Startverdi');
-  const factorField = numberField(`${formId}-factor`, 'Vekstfaktor');
-  const nField = numberField(`${formId}-n`, 'Antall perioder (n)');
-  tag(startField, 'start'); tag(factorField, 'factor'); tag(nField, 'n');
+  const startField = numberField(`${p}-start`, 'Startverdi', undefined, { key: 'start' });
+  const factorField = numberField(`${p}-factor`, 'Vekstfaktor', undefined, { key: 'factor' });
+  const nField = numberField(`${p}-n`, 'Antall perioder (n)', undefined, { key: 'n' });
   const drawWrap = document.createElement('label');
   drawWrap.className = 'row';
   drawWrap.style.justifyContent = 'flex-start';
   const draw = document.createElement('input');
   draw.type = 'checkbox';
-  draw.id = `${formId}-draw`;
+  draw.id = `${p}-draw`;
   draw.dataset.field = 'draw';
   drawWrap.append(draw, document.createTextNode(' Tegn graf'));
-  const nameField = functionNameField(`${formId}-name`);
-  const btn2 = button('Finn verdi');
-  const err2 = errorLine();
-  const out2 = sentenceBox();
-  s2.append(startField.el, factorField.el, nField.el, drawWrap, nameField.el, btn2, err2.el, out2.el);
+  const nameField = functionNameField(`${p}-name`, 'Navn på funksjonen', 'vname');
+  s2.append(startField.el, factorField.el, nField.el, drawWrap, nameField.el);
 
   // (3) percent change
   const s3 = section('change', '3. Prosentvis endring');
-  const fromField = numberField(`${formId}-from`, 'Fra');
-  const toField = numberField(`${formId}-to`, 'Til');
-  tag(fromField, 'from'); tag(toField, 'to');
-  const btn3 = button('Finn endring');
-  const err3 = errorLine();
-  const out3 = sentenceBox();
-  s3.append(fromField.el, toField.el, btn3, err3.el, out3.el);
+  const fromField = numberField(`${p}-from`, 'Fra', undefined, { key: 'from' });
+  const toField = numberField(`${p}-to`, 'Til', undefined, { key: 'to' });
+  s3.append(fromField.el, toField.el);
 
   container.append(ctx.el, s1, s2, s3);
 
-  const form = { runFactor, runValue, runChange };
+  // The factor section 1 last wrote into the factor field. Section 1 only overwrites the field while
+  // it still holds that value (or is empty), never a factor the student typed there.
+  let filledFactor = null;
 
-  // Sections without a graph still name the axes (they are part of the same form). GeoGebra not being
-  // ready must not stop the sentence.
+  // Sections without a graph still name the axes (they are part of the same question). GeoGebra not
+  // being ready must not stop the sentence.
   function labelAxes() {
     try {
       runTracker.ensureSession();
@@ -106,36 +89,37 @@ export function createGrowthForm(container, formId = 'vekst') {
     } catch (e) { console.error(e); }
   }
 
-  async function runFactor() {
-    err1.clear();
-    const p = pField.read();
-    if (!Number.isFinite(p)) { err1.show('Skriv inn prosenten som et tall.'); return false; }
-    const factor = factorFromPercent(p, dir.value);
-    out1.show(growthFactorSentence({ p, dir: dir.value, factor, d: getDecimals() }));
-    factorField.el.querySelector('input').value = formatExact(factor);
+  // Each section returns { sentence } or { error }.
+  function runFactor() {
+    const pct = pField.read();
+    if (!Number.isFinite(pct)) return { error: 'Skriv inn prosenten som et tall.' };
+    const factor = factorFromPercent(pct, dir.value);
+    const shown = formatExact(factor);
+    if (factorField.isEmpty() || factorField.input.value === filledFactor) {
+      factorField.input.value = shown;
+      filledFactor = shown;
+    }
     labelAxes();
-    return true;
+    return { sentence: growthFactorSentence({ p: pct, dir: dir.value, factor }) };
   }
 
   async function runValue() {
-    err2.clear();
     const start = startField.read();
     const factor = factorField.read();
     const n = nField.read();
     if (!Number.isFinite(start) || !Number.isFinite(factor) || !Number.isFinite(n)) {
-      err2.show('Skriv inn startverdi, vekstfaktor og antall perioder som tall.');
-      return false;
+      return { error: 'Skriv inn startverdi, vekstfaktor og antall perioder som tall.' };
     }
-    if (factor <= 0) { err2.show('Vekstfaktoren må være større enn 0.'); return false; }
+    if (factor <= 0) return { error: 'Vekstfaktoren må være større enn 0.' };
     const result = valueAfter(start, factor, n);
-    if (!Number.isFinite(result)) { err2.show('Svaret ble for stort til å regne ut. Sjekk tallene.'); return false; }
+    if (!Number.isFinite(result)) return { error: 'Svaret ble for stort til å regne ut. Sjekk tallene.' };
     const { X, Y } = ctx.read();
     if (draw.checked) {
-      if (n <= 0) { err2.show('Antall perioder må være større enn 0 for å tegne grafen.'); return false; }
+      if (n <= 0) return { error: 'Antall perioder må være større enn 0 for å tegne grafen.' };
       const source = exprSource(growthFunction(start, factor));
-      const wanted = newFunctionName(err2, formId, source, nameField);
-      if (wanted === false) return false;
-      const ok = await safeRun(err2, () => {
+      const wanted = newFunctionName(env.err, formId, source, nameField);
+      if (wanted === false) return { error: env.err.el.textContent };
+      const ok = await safeRun(env.err, () => {
         runTracker.begin(formId);
         applyAxisLabels(formId, { X, Y });
         const failures = ggb.cmdFailureCount();
@@ -143,39 +127,62 @@ export function createGrowthForm(container, formId = 'vekst') {
         if (ggb.cmdFailureCount() !== failures) return false;
         const ys = [];
         for (let i = 0; i <= SAMPLES; i++) ys.push(ggb.value(`${name}(${(n * i) / SAMPLES})`));
-        const v = viewBox(0, n, ys);
-        showView(v);
+        showView(viewBox(0, n, ys));
         runTracker.record(formId, []);
+        return true;
       });
-      if (!ok) return false;
+      if (!ok) return { error: env.err.el.textContent };
     } else {
       labelAxes();
     }
-    out2.show(valueAfterSentence({ start, factor, n, result, d: getDecimals(), X, Y }));
-    return true;
+    return { sentence: valueAfterSentence({ start, factor, n, result, d: getDecimals(), X, Y }) };
   }
 
-  async function runChange() {
-    err3.clear();
+  function runChange() {
     const from = fromField.read();
     const to = toField.read();
-    if (!Number.isFinite(from) || !Number.isFinite(to)) { err3.show('Skriv inn begge verdiene som tall.'); return false; }
-    if (from === 0) { err3.show('Startverdien kan ikke være 0.'); return false; }
+    if (!Number.isFinite(from) || !Number.isFinite(to)) return { error: 'Skriv inn begge verdiene som tall.' };
+    if (from === 0) return { error: 'Startverdien kan ikke være 0.' };
     const { diff, percent } = percentChange(from, to);
     const { Y } = ctx.read();
     labelAxes();
-    out3.show(percentChangeSentence({ from, to, diff, percent, d: getDecimals(), Y }));
+    return { sentence: percentChangeSentence({ from, to, diff, percent, d: getDecimals(), Y }) };
+  }
+
+  async function run() {
+    const todo = [];
+    if (!pField.isEmpty()) todo.push(runFactor);
+    if (!startField.isEmpty() || !nField.isEmpty()) todo.push(runValue);
+    if (!fromField.isEmpty() || !toField.isEmpty()) todo.push(runChange);
+    if (!todo.length) { env.err.show(NOTHING_FILLED); return false; }
+    const sentences = [];
+    const errors = [];
+    for (const step of todo) {
+      env.err.clear();
+      const r = await step();
+      if (r.error) errors.push(r.error); else sentences.push(r.sentence);
+    }
+    if (sentences.length) {
+      env.show({
+        main: sentences.map((s) => s.main).join(' '),
+        examples: [...new Set(sentences.flatMap((s) => s.examples))],
+      });
+    } else {
+      env.clearSentence();
+    }
+    if (errors.length) { env.err.show(errors.join(' ')); return false; }
+    env.err.clear();
     return true;
   }
 
-  btn1.addEventListener('click', runFactor);
-  btn2.addEventListener('click', runValue);
-  btn3.addEventListener('click', runChange);
-  return form;
+  return { run };
 }
 
-registerTask({
+registerQuestion({
   id: 'vekst',
-  title: 'Vekstfaktor / prosent',
-  mount(container) { createGrowthForm(container, 'vekst'); },
+  n: 9,
+  title: 'Vekstfaktor og prosent',
+  example: 'Vekstfaktor, verdi etter n år, prosentvis endring',
+  section1: 'off',
+  create(body, env) { return createGrowthForm(body, env, 'vekst'); },
 });

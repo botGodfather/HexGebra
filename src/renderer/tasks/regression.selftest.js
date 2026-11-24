@@ -1,30 +1,24 @@
-// Selftest cases for the "Regresjon (tabell)" form. They drive the real form in a detached container.
+// Selftests for question 8 "Finn modell fra tabell (regresjon)", driven through the sidebar panel.
+// form.run() clicks "Gjør det i GeoGebra" with the regression card selected.
 import { registerCases } from '../selftest.js';
 import * as ggb from '../ggb.js';
 import * as runTracker from '../runTracker.js';
-import { createRegressionForm } from './regression.js';
-import { createGraphForm } from './graph.js';
+import { mountPanel } from '../selftestPanel.js';
 
-async function setup(formId = 'regresjon') {
-  await ggb.whenReady();
-  ggb.newConstruction();
-  ggb.setRounding(2);
-  runTracker.reset();
-  const host = document.createElement('div');
-  document.body.append(host);
-  const form = createRegressionForm(host, formId);
-  return { host, form, done: () => host.remove() };
+async function setup() {
+  const t = await mountPanel();
+  t.pick('regresjon');
+  const q = t.question('regresjon');
+  const form = { ...q, run: () => { t.pick('regresjon'); return t.click(); } };
+  return { host: t.host, form, t, done: t.done };
 }
 
-const sentence = (host) => host.querySelector('.sentences p')?.textContent || '';
-const errorText = (host) => host.querySelector('.error-line').textContent;
+const sentence = (host) => host.querySelector('.panel > .sentences p')?.textContent || '';
+const errorText = (host) => host.querySelector('.panel > .error-line').textContent;
 
-function mountGraph() {
-  const host = document.createElement('div');
-  document.body.append(host);
-  const form = createGraphForm(host, 'funksjon');
-  const set = (key, v) => { host.querySelector(`[data-field="${key}"]`).value = v; };
-  return { host, form, set, done: () => host.remove() };
+// The graph questions in the same panel as the regression.
+function graphIn(r) {
+  return { host: r.host, run: (id, values) => r.t.run(id, values) };
 }
 
 // Replaces window.confirm for one block; answer 'never' means the form must not ask.
@@ -132,7 +126,7 @@ registerCases('regression', [
     name: 'linear model is a function other forms can use (C2, T-a)',
     async run() {
       const t = await setup();
-      const g = mountGraph();
+      const g = graphIn(t);
       try {
         t.form.setRows([[0, 3], [1, 5], [2, 7], [3, 9]]);
         t.form.setModel('lineær');
@@ -140,15 +134,13 @@ registerCases('regression', [
         if (ggb.getApplet().getObjectType('f') !== 'function') throw new Error('model f is a ' + ggb.getApplet().getObjectType('f'));
         if (!ggb.functionNames().includes('f')) throw new Error('model missing from the function picker');
         const def = ggb.getApplet().getDefinitionString('f');
-        // A new expression in another form gets a fresh name and leaves the model alone.
-        g.set('fn', 'x^2'); g.set('a', '0'); g.set('b', '5');
-        if (!(await g.form.run())) throw new Error('graph form failed: ' + errorText(g.host));
+        // A new expression in another question gets a fresh name and leaves the model alone.
+        if (!(await g.run('tegn', { fn: 'x^2', a: '0', b: '5' }))) throw new Error('graph question failed: ' + errorText(g.host));
         if (ggb.value('g(3)') !== 9) throw new Error('new function is not g');
         near(ggb.value('f(10)'), 23, 1e-6, 'model f(10)');
         if (ggb.getApplet().getDefinitionString('f') !== def) throw new Error('model redefined');
         // Picking the model by name uses it as is: not redefined, not taken over.
-        g.set('fn', 'f'); g.set('x', '10');
-        if (!(await g.form.run())) throw new Error('graph form with existing f failed: ' + errorText(g.host));
+        if (!(await g.run('verdi', { fn: 'f', x: '10' }))) throw new Error('graph question with existing f failed: ' + errorText(g.host));
         if (!sentence(g.host).includes('f(10) = 23')) throw new Error('sentence: ' + sentence(g.host));
         if (ggb.getApplet().getDefinitionString('f') !== def) throw new Error('model redefined by picking it');
         if (runTracker.ownedFunction('funksjon') !== 'g') throw new Error('graph form owns ' + runTracker.ownedFunction('funksjon'));
@@ -157,25 +149,24 @@ registerCases('regression', [
         if (!(await t.form.run())) throw new Error('regression rerun failed');
         near(ggb.value('f(10)'), 11, 1e-6, 'rerun f(10)');
         if (ggb.value('g(3)') !== 9) throw new Error('g changed');
-      } finally { g.done(); t.done(); }
+      } finally { t.done(); }
     },
   },
   {
     name: 'hand-drawn line named f is not overwritten (C2)',
     async run() {
       const t = await setup();
-      const g = mountGraph();
+      const g = graphIn(t);
       try {
         if (!ggb.cmd('f: y = 2x + 1')) throw new Error('could not draw line');
-        g.set('fn', 'x^2'); g.set('a', '0'); g.set('b', '5');
-        if (!(await g.form.run())) throw new Error('graph form failed: ' + errorText(g.host));
+        if (!(await g.run('tegn', { fn: 'x^2', a: '0', b: '5' }))) throw new Error('graph question failed: ' + errorText(g.host));
         if (ggb.getApplet().getObjectType('f') !== 'line') throw new Error('line f was replaced');
         if (ggb.value('g(3)') !== 9) throw new Error('new function is not g');
         t.form.setRows([[0, 3], [1, 5], [2, 7]]);
         if (!(await t.form.run())) throw new Error('regression failed: ' + errorText(t.host));
         if (ggb.getApplet().getObjectType('f') !== 'line') throw new Error('line f was replaced by the model');
         if (!sentence(t.host).includes('h(x) = 2x + 3')) throw new Error('sentence: ' + sentence(t.host));
-      } finally { g.done(); t.done(); }
+      } finally { t.done(); }
     },
   },
   {
@@ -341,6 +332,52 @@ registerCases('regression', [
         t.host.querySelector('[data-field="name"]').value = 'Pris';
         if (!(await t.form.run())) throw new Error('rerun failed: ' + errorText(t.host));
         if (ggb.exists('P') || !ggb.isFunction('Pris')) throw new Error('functions: ' + ggb.functionNames());
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'section 1 is greyed for the regression, except the name and axis-name fields',
+    async run() {
+      const t = await setup();
+      try {
+        const fs = t.host.querySelector('[data-section="function"]');
+        for (const k of ['fn', 'a', 'b']) if (!t.t.field(k).disabled) throw new Error(k + ' enabled');
+        for (const k of ['name', 'X', 'Y']) if (t.t.field(k).disabled) throw new Error(k + ' disabled');
+        const note = fs.querySelector('.inactive-note');
+        if (note.hidden || note.textContent !== 'Ikke i bruk for dette spørsmålet') throw new Error('note: ' + note.textContent);
+        t.t.pick('vekst');
+        for (const k of ['fn', 'name', 'X']) if (!t.t.field(k).disabled) throw new Error(k + ' enabled for vekst');
+        t.t.pick('tegn');
+        for (const k of ['fn', 'name', 'a', 'X']) if (t.t.field(k).disabled) throw new Error(k + ' disabled for tegn');
+        if (!note.hidden) throw new Error('note shown for tegn');
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'automatic model: a simpler model within 0,01 is explained as the simplest (round 2 D)',
+    async run() {
+      const t = await setup();
+      try {
+        // Slightly curved data: andregrad fits best, lineær is within 0,01 and is chosen.
+        t.form.setRows([[1, 2.0], [2, 4.1], [3, 5.9], [4, 8.2], [5, 9.9], [6, 12.3]]);
+        if (!(await t.form.run())) throw new Error('run failed: ' + errorText(t.host));
+        const r2 = t.host.querySelector('.r2-line').textContent;
+        if (!r2.endsWith('→ valgt: lineær')) throw new Error('R² line: ' + r2);
+        const s = sentence(t.host);
+        if (!s.includes('Jeg valgte den lineære modellen fordi den er enklest og passer nesten like godt som den beste (R² = 0,99')) throw new Error('sentence: ' + s);
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'a table cell with a symbol is worked out by GeoGebra',
+    async run() {
+      const t = await setup();
+      try {
+        t.form.setRows([[0, 3], [1, 5], [2, 7]]);
+        t.host.querySelector('[data-field="ry3"]').value = '2*π';
+        t.form.setModel('lineær');
+        if (!(await t.form.run())) throw new Error('run failed: ' + errorText(t.host));
+        if (Math.abs(ggb.value('B3') - 2 * Math.PI) > 1e-9) throw new Error('B3 = ' + ggb.value('B3'));
       } finally { t.done(); }
     },
   },

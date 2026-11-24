@@ -4,21 +4,20 @@ import * as ggb from './ggb.js';
 import * as runTracker from './runTracker.js';
 import { restoreSaved } from './autosave.js';
 import { RESTORE_ERROR } from './ui.js';
-import { createGraphForm } from './tasks/graph.js';
-import { createRegressionForm } from './tasks/regression.js';
+import { mountPanel } from './selftestPanel.js';
 
 const F = '-0,5x^2 + 12x + 20';
 
+// A panel whose form.run() runs "Finn verdien når x = …" when x is filled in, else "Tegn grafen".
 async function setup() {
-  await ggb.whenReady();
-  ggb.newConstruction();
-  ggb.setRounding(2);
-  runTracker.reset();
-  const host = document.createElement('div');
-  document.body.append(host);
-  const form = createGraphForm(host, 'funksjon');
-  const set = (key, v) => { host.querySelector(`[data-field="${key}"]`).value = v; };
-  return { host, form, set, done: () => host.remove() };
+  const t = await mountPanel();
+  const form = {
+    run() {
+      t.pick(t.field('x').value.trim() ? 'verdi' : 'tegn');
+      return t.click();
+    },
+  };
+  return { host: t.host, form, set: t.set, done: t.done, error: t.error };
 }
 
 // Makes the applet's setBase64 never call back, for one block. The expected timeout error is
@@ -86,10 +85,10 @@ registerCases('tracker', [
         ggb.newConstruction();
         return b64;
       })();
-      const host = document.createElement('div');
-      document.body.append(host);
+      const t = await mountPanel({ fresh: false });
       try {
-        const form = createRegressionForm(host, 'regresjon');
+        t.pick('regresjon');
+        const form = { setRows: t.question('regresjon').setRows, run: () => t.click() };
         form.setRows([[0, 3], [1, 5], [2, 7]]);
         if (!(await form.run())) throw new Error('first run failed');
         await ggb.setBase64(other); // a different file, opened through GeoGebra
@@ -99,7 +98,7 @@ registerCases('tracker', [
         try { await form.run(); } finally { window.confirm = orig; }
         if (asked !== 1) throw new Error('did not ask before replacing the opened file\'s cells');
         if (ggb.value('A1') !== 100 || ggb.getApplet().getDefinitionString('liste1').includes('A3')) throw new Error('opened file was changed');
-      } finally { host.remove(); }
+      } finally { t.done(); }
     },
   },
   {
@@ -166,7 +165,7 @@ registerCases('tracker', [
         let ok;
         await withHangingSetBase64(async () => { ok = await t.form.run(); });
         if (ok) throw new Error('bad input accepted');
-        const err = t.host.querySelector('.error-line').textContent;
+        const err = t.error();
         if (err !== RESTORE_ERROR) throw new Error('message: ' + err);
         if (ggb.getApplet().getAllObjectNames().length !== 0) throw new Error('construction not emptied');
         t.set('fn', 'x^2');

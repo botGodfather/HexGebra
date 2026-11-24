@@ -1,72 +1,49 @@
-// Selftest cases for the "Skjæringspunkt" form.
+// Selftests for question 7 "Når er to grafer like?".
 import { registerCases } from '../selftest.js';
 import * as ggb from '../ggb.js';
-import * as runTracker from '../runTracker.js';
-import { createIntersectionForm } from './intersection.js';
-
-async function setup() {
-  await ggb.whenReady();
-  ggb.newConstruction();
-  ggb.setRounding(2);
-  runTracker.reset();
-  const host = document.createElement('div');
-  document.body.append(host);
-  const form = createIntersectionForm(host, 'skjaering');
-  const set = (key, v) => { host.querySelector(`[data-field="${key}"]`).value = v; };
-  return { host, form, set, done: () => host.remove() };
-}
-
-function near(actual, expected, tol, what) {
-  if (!(Math.abs(actual - expected) <= tol)) throw new Error(`${what}: expected ${expected}, got ${actual}`);
-}
+import { withPanel, near } from '../selftestPanel.js';
 
 registerCases('intersection', [
   {
     name: 'intersection two points',
-    async run() {
-      const t = await setup();
-      try {
-        t.set('f', 'x^2'); t.set('g', '2x+3'); t.set('a', '-5'); t.set('b', '5');
-        if (!(await t.form.run())) throw new Error('run failed');
-        const pts = t.form.lastPoints;
-        if (!pts || pts.length !== 2) throw new Error('expected 2 points, got ' + JSON.stringify(pts));
-        near(pts[0].x, -1, 1e-6, 'x1'); near(pts[0].y, 1, 1e-6, 'y1');
-        near(pts[1].x, 3, 1e-6, 'x2'); near(pts[1].y, 9, 1e-6, 'y2');
-      } finally { t.done(); }
-    },
+    run: () => withPanel(async (t) => {
+      if (!(await t.run('skjaering', { fn: 'x^2', g: '2x+3', a: '-5', b: '5' }))) throw new Error('run failed: ' + t.error());
+      const pts = t.question('skjaering').lastPoints;
+      if (!pts || pts.length !== 2) throw new Error('expected 2 points, got ' + JSON.stringify(pts));
+      near(pts[0].x, -1, 1e-6, 'x1'); near(pts[0].y, 1, 1e-6, 'y1');
+      near(pts[1].x, 3, 1e-6, 'x2'); near(pts[1].y, 9, 1e-6, 'y2');
+    }),
   },
   {
     name: 'intersection none',
-    async run() {
-      const t = await setup();
-      try {
-        t.set('f', 'x^2+5'); t.set('g', '1'); t.set('a', '-5'); t.set('b', '5');
-        if (!(await t.form.run())) throw new Error('run failed');
-        const text = t.host.querySelector('.sentences').textContent;
-        if (!text.includes('Ingen skjæringspunkt mellom f og g for x fra -5 til 5.')) throw new Error('sentence: ' + text);
-      } finally { t.done(); }
-    },
+    run: () => withPanel(async (t) => {
+      if (!(await t.run('skjaering', { fn: 'x^2+5', g: '1', a: '-5', b: '5' }))) throw new Error('run failed');
+      if (!t.sentences().includes('Ingen skjæringspunkt mellom f og g for x fra -5 til 5.')) throw new Error('sentence: ' + t.sentences());
+    }),
+  },
+  {
+    name: 'default range and the f from another question',
+    run: () => withPanel(async (t) => {
+      if (!(await t.run('verdi', { fn: 'x^2', x: '2' }))) throw new Error('value run failed');
+      if (!(await t.run('skjaering', { g: '4' }))) throw new Error('run failed: ' + t.error());
+      if (t.sentence() !== 'For x fra 0 til 10 er skjæringspunktet mellom f og g (2, 4).') throw new Error('sentence: ' + t.sentence());
+      if (!ggb.exists('P')) throw new Error('the value question lost its point');
+      if (JSON.stringify(ggb.functionNames().sort()) !== '["f","g"]') throw new Error('functions: ' + ggb.functionNames());
+    }),
   },
   {
     name: 'custom names for f and g, axis labels (items 1, 4)',
-    async run() {
-      const t = await setup();
-      try {
-        t.set('f', 'x^2'); t.set('g', '100'); t.set('a', '0'); t.set('b', '20');
-        t.set('fname', 'K'); t.set('gname', 'B'); t.set('X', 'antall'); t.set('Y', 'kroner');
-        if (!(await t.form.run())) throw new Error('run failed: ' + t.host.querySelector('.error-line').textContent);
-        if (!ggb.isFunction('K') || !ggb.isFunction('B')) throw new Error('functions: ' + ggb.functionNames());
-        const text = t.host.querySelector('.sentences p').textContent;
-        if (!text.startsWith('Skjæringspunktet mellom K og B er (10, 100).')) throw new Error('sentence: ' + text);
-        const ax = ggb.getAxisLabels();
-        if (ax.x !== 'antall' || ax.y !== 'kroner') throw new Error('labels: ' + JSON.stringify(ax));
-        // The same name for both is refused before anything changes.
-        const before = ggb.getBase64();
-        t.set('fname', 'C'); t.set('gname', 'C');
-        if (await t.form.run()) throw new Error('same name twice accepted');
-        if (t.host.querySelector('.error-line').textContent !== 'Navnet C er allerede i bruk.') throw new Error('message: ' + t.host.querySelector('.error-line').textContent);
-        if (ggb.getBase64() !== before) throw new Error('construction changed');
-      } finally { t.done(); }
-    },
+    run: () => withPanel(async (t) => {
+      if (!(await t.run('skjaering', { fn: 'x^2', g: '100', a: '0', b: '20', name: 'K', gname: 'B', X: 'antall', Y: 'kroner' }))) throw new Error('run failed: ' + t.error());
+      if (!ggb.isFunction('K') || !ggb.isFunction('B')) throw new Error('functions: ' + ggb.functionNames());
+      if (!t.sentence().startsWith('Skjæringspunktet mellom K og B er (10, 100).')) throw new Error('sentence: ' + t.sentence());
+      const ax = ggb.getAxisLabels();
+      if (ax.x !== 'antall' || ax.y !== 'kroner') throw new Error('labels: ' + JSON.stringify(ax));
+      const before = ggb.getBase64();
+      t.fill({ name: 'C', gname: 'C' });
+      if (await t.click()) throw new Error('same name twice accepted');
+      if (t.error() !== 'Navnet C er allerede i bruk.') throw new Error('message: ' + t.error());
+      if (ggb.getBase64() !== before) throw new Error('construction changed');
+    }),
   },
 ]);

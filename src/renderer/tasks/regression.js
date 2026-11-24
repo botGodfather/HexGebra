@@ -1,14 +1,15 @@
-// Task "Regresjon (tabell)": x/y table -> spreadsheet cells, list liste1, fitted model and its graph.
+// Question 8 "Finn modell fra tabell (regresjon)": x/y table -> spreadsheet cells, list liste1, fitted
+// model and its graph. The model's name and the axis names come from section 1.
 import * as ggb from '../ggb.js';
 import * as runTracker from '../runTracker.js';
-import { registerTask } from '../tasks.js';
-import { contextFields, sentenceBox, errorLine, safeRun, functionNameField, applyAxisLabels, showView } from '../ui.js';
+import { registerQuestion } from '../tasks.js';
+import { safeRun, applyAxisLabels, showView, symbolBar, markMath, readNumberText } from '../ui.js';
 import { getDecimals } from '../settings.js';
-import { parseNumber, parsePastedTableDetailed, displayExpression } from '../../lib/format.js';
+import { parsePastedTableDetailed, displayExpression } from '../../lib/format.js';
 import { regressionCells, regressionList, fit, viewBox } from '../../lib/commands.js';
 import { regressionSentence } from '../../lib/sentences.js';
 import { eligibleModels, chooseModel, r2Summary } from '../../lib/models.js';
-import { ownFunctionName, newFunctionName } from './graph.js';
+import { ownFunctionName, newFunctionName, FN_ID } from './graph.js';
 
 const START_ROWS = 5;
 const LIST_BASE = 'liste1';
@@ -62,8 +63,9 @@ function el(tag, props = {}, ...kids) {
   return e;
 }
 
-export function createRegressionForm(container, formId = 'regresjon') {
-  const model = el('select', { id: `${formId}-model` });
+export function createRegressionForm(container, env, formId = 'regresjon') {
+  const err = env.err;
+  const model = el('select', { id: `${env.prefix}-model` });
   model.dataset.field = 'model';
   for (const [v, t] of MODELS) model.add(new Option(t, v));
   const modelField = el('div', { className: 'field' }, el('label', { htmlFor: model.id, textContent: 'Modell' }), model);
@@ -75,26 +77,24 @@ export function createRegressionForm(container, formId = 'regresjon') {
   const addBtn = el('button', { type: 'button', textContent: '+ rad' });
 
   const paste = el('textarea', {
-    id: `${formId}-paste`,
+    id: `${env.prefix}-paste`,
     rows: 3,
     placeholder: 'Lim inn tabellen her (x og y fra Excel, eller x-verdiene på én linje og y-verdiene på neste)',
   });
   paste.dataset.field = 'paste';
   const pasteBtn = el('button', { type: 'button', textContent: 'Fyll tabellen' });
-  const pasteField = el('div', { className: 'field' }, el('label', { htmlFor: paste.id, textContent: 'Lim inn fra tabell' }), paste, pasteBtn);
-
-  const nameField = functionNameField(`${formId}-name`);
-  const ctx = contextFields(formId);
-  const btn = el('button', { type: 'button', textContent: 'Lag modell' });
+  markMath(paste);
+  const pasteField = el('div', { className: 'field' }, el('label', { htmlFor: paste.id, textContent: 'Lim inn fra tabell' }), paste,
+    symbolBar(paste), pasteBtn);
   const r2Line = el('div', { className: 'r2-line' });
-  const err = errorLine();
-  const sentences = sentenceBox();
+  // The table's symbol bar inserts into the cell that last had focus (else the first x cell).
+  const tableBar = symbolBar(() => tbody.querySelector('input'));
 
   function addRow(x = '', y = '') {
     const n = tbody.rows.length + 1;
     const mk = (key, v) => {
-      const i = el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', value: String(v).replace('.', ',') });
-      i.dataset.field = `${key}${n}`;
+      const i = markMath(el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', value: String(v).replace('.', ',') }));
+      i.dataset.field = `r${key}${n}`;
       i.setAttribute('aria-label', `${key} rad ${n}`);
       return i;
     };
@@ -107,14 +107,14 @@ export function createRegressionForm(container, formId = 'regresjon') {
   function getRows() {
     return [...tbody.rows].map((tr) => {
       const [x, y] = [...tr.querySelectorAll('input')];
-      return [parseNumber(x.value), parseNumber(y.value)];
+      return [readNumberText(x.value), readNumberText(y.value)];
     });
   }
   function rawRows() {
     return [...tbody.rows].map((tr) => [...tr.querySelectorAll('input')].map((i) => i.value.trim()));
   }
   function applyPaste() {
-    const { rows, skipped } = parsePastedTableDetailed(paste.value);
+    const { rows, skipped } = parsePastedTableDetailed(paste.value, readNumberText);
     if (rows.length === 0) {
       err.show('Fant ingen tallpar i teksten du limte inn.');
       return false;
@@ -138,8 +138,8 @@ export function createRegressionForm(container, formId = 'regresjon') {
     for (let i = 0; i < raw.length; i++) {
       const [xs, ys] = raw[i];
       if (xs === '' && ys === '') continue;
-      const x = parseNumber(xs);
-      const y = parseNumber(ys);
+      const x = readNumberText(xs);
+      const y = readNumberText(ys);
       if (!Number.isFinite(x) || !Number.isFinite(y)) return { error: `Rad ${i + 1} er ikke fylt ut riktig.` };
       rows.push([x, y]);
     }
@@ -164,8 +164,8 @@ export function createRegressionForm(container, formId = 'regresjon') {
     }
     const rows = v.rows;
     const d = getDecimals();
-    const { X, Y } = ctx.read();
-    const wanted = newFunctionName(err, formId, { read: () => ({ kind: 'new' }) }, nameField);
+    const { X, Y } = env.fn.names();
+    const wanted = newFunctionName(err, formId, { read: () => ({ kind: 'new' }) }, env.fn.nameField);
     if (wanted === false) return false;
 
     // Cells A1..Bn this form did not make (typed by hand, or from an opened file) are only replaced
@@ -190,7 +190,7 @@ export function createRegressionForm(container, formId = 'regresjon') {
       let list = runTracker.ownedList(formId);
       if (list) ggb.cmd(`${list}={}`);
       runTracker.begin(formId);
-      applyAxisLabels(formId, { X, Y });
+      applyAxisLabels(FN_ID, { X, Y });
       const failures = ggb.cmdFailureCount();
 
       const cells = regressionCells(rows);
@@ -227,6 +227,7 @@ export function createRegressionForm(container, formId = 'regresjon') {
         name,
         model: chosen,
         r2: auto ? results.find((r) => r.model === chosen).r2 : undefined,
+        bestR2: auto ? Math.max(...results.map((r) => r.r2).filter(Number.isFinite)) : undefined,
         summary: auto ? r2Summary(results, chosen) : '',
       };
 
@@ -242,17 +243,19 @@ export function createRegressionForm(container, formId = 'regresjon') {
     await new Promise((r) => setTimeout(r, 300));
     scrollSpreadsheetToA1();
     r2Line.textContent = out.summary;
-    sentences.show(regressionSentence({ expr: out.expr, name: out.name, model: out.model, X, Y, r2: out.r2 }));
+    env.show(regressionSentence({ expr: out.expr, name: out.name, model: out.model, X, Y, r2: out.r2, bestR2: out.bestR2 }));
     return true;
   }
 
-  btn.addEventListener('click', run);
-  container.append(modelField, table, addBtn, pasteField, nameField.el, ctx.el, btn, r2Line, err.el, sentences.el);
+  container.append(modelField, table, tableBar, addBtn, pasteField, r2Line);
   return form;
 }
 
-registerTask({
+registerQuestion({
   id: 'regresjon',
-  title: 'Regresjon (tabell)',
-  mount(container) { createRegressionForm(container, 'regresjon'); },
+  n: 8,
+  title: 'Finn modell fra tabell (regresjon)',
+  example: 'Bruk regresjon til å finne en modell',
+  section1: 'names',
+  create(body, env) { return createRegressionForm(body, env, 'regresjon'); },
 });

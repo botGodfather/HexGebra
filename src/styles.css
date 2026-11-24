@@ -2,10 +2,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; font-f
 body { display: flex; }
 #ggb { flex: 1; min-width: 0; height: 100%; position: relative; overflow: hidden; }
 #ggb .ggb-error { padding: 24px; color: #b00020; font-size: 16px; }
-#sidebar { flex: 0 0 380px; width: 380px; height: 100%; box-sizing: border-box; border-left: 1px solid #ddd; background: #fafafa; overflow-y: auto; }
+#sidebar { flex: 0 0 380px; width: 380px; height: 100%; box-sizing: border-box; border-left: 1px solid #ddd; background: #fafafa; overflow-y: auto; overflow-x: hidden; }
 
-#sidebar { padding: 12px; font-size: 14px; color: #222; }
-#sidebar .header { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid #ddd; }
+#sidebar { padding: 10px 12px 0; font-size: 14px; color: #222; }
+#sidebar .header { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid #ddd; }
+#sidebar .header-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+#sidebar .header-row .row { gap: 4px; }
+#sidebar .header-row .row select { width: auto; }
+#sidebar .header-row button { white-space: nowrap; }
+#sidebar .shot-msg:empty { display: none; }
 #sidebar .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #sidebar select, #sidebar input { font: inherit; padding: 5px 6px; box-sizing: border-box; }
 #sidebar .row select { width: 220px; }
@@ -25,3 +30,38 @@ body { display: flex; }
 #sidebar .data-table input { width: 100%; box-sizing: border-box; }
 #sidebar textarea { width: 100%; box-sizing: border-box; }
 #sidebar .r2-line { font-size: 13px; color: #333; margin: 8px 0; }
+
+/* Sidebar panel: section 1, question cards, run button. */
+#sidebar h2 { font-size: 14px; font-weight: 700; margin: 0 0 6px; color: #1a3d6e; }
+#sidebar .fn-section, #sidebar .q-section { margin-bottom: 10px; }
+#sidebar .field { margin-bottom: 6px; }
+#sidebar .pair { display: flex; gap: 8px; }
+#sidebar .pair > .field { flex: 1; min-width: 0; }
+#sidebar .domain { margin-bottom: 6px; }
+#sidebar .domain .pair .field { margin-bottom: 2px; }
+#sidebar .inactive-note { font-size: 12px; color: #555; background: #eee; border-radius: 3px; padding: 3px 6px; margin-bottom: 6px; }
+#sidebar .inactive { opacity: 0.45; }
+#sidebar input:disabled, #sidebar textarea:disabled { background: #eee; color: #888; }
+
+#sidebar .symbol-bar { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 3px; }
+#sidebar .symbol-bar .sym { padding: 1px 3px; min-width: 25px; font-size: 13px; line-height: 20px; border: 1px solid #c8c8c8; border-radius: 3px; background: #fff; }
+#sidebar .symbol-bar .sym:hover:not(:disabled) { background: #eef3fb; }
+
+#sidebar .cards { display: flex; flex-direction: column; gap: 4px; }
+#sidebar .card { border: 1px solid #d6d6d6; border-radius: 5px; background: #fff; }
+#sidebar .card.selected { border-color: #2a62b8; box-shadow: 0 0 0 1px #2a62b8; }
+#sidebar .card-head { display: flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left; background: none; border: 0; padding: 5px 8px; }
+#sidebar .card.selected .card-head { background: #eef3fb; border-radius: 5px 5px 0 0; }
+#sidebar .badge { flex: none; width: 20px; height: 20px; border-radius: 50%; background: #e1e1e1; color: #333; font-size: 12px; font-weight: 700; text-align: center; line-height: 20px; margin-top: 1px; }
+#sidebar .card.selected .badge { background: #2a62b8; color: #fff; }
+#sidebar .card-text { display: flex; flex-direction: column; min-width: 0; }
+#sidebar .card-title { font-weight: 600; }
+#sidebar .card-example { font-size: 12px; color: #777; }
+#sidebar .card-body { padding: 6px 8px 8px; border-top: 1px solid #e3e3e3; }
+#sidebar .growth-section h3 { font-size: 13px; margin: 8px 0 4px; }
+
+#sidebar .run-area { position: sticky; bottom: 0; background: #fafafa; padding: 6px 0 8px; z-index: 1; }
+#sidebar .run-btn { width: 100%; padding: 10px; font-size: 16px; font-weight: 700; color: #fff; background: #2a62b8; border: 0; border-radius: 5px; }
+#sidebar .run-btn:hover:not(:disabled) { background: #1f4f99; }
+#sidebar .run-btn:disabled { opacity: 0.6; cursor: wait; }
+#sidebar .panel > .sentences { padding-bottom: 12px; }
