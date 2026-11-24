@@ -2,6 +2,7 @@
 // Values the student typed (x, k, a, b, p, start, factor, n, from, to) are echoed exactly with
 // formatExact. Only computed results are rounded to the decimals setting `d`.
 import { formatNumber, formatExact, formatFixed } from './format.js';
+import { changeWord } from './rates.js';
 
 const join = (items) =>
   items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} og ${items[items.length - 1]}`;
@@ -32,13 +33,20 @@ export function valueAtSentence({ name, x, y, d, X, Y }) {
   return { main, examples: ['Jeg har satt inn x-verdien i funksjonen i GeoGebra.'] };
 }
 
-export function solveForSentence({ name, k, xs, a, b, d, X, Y }) {
+// "For x fra 0 til 10 " in front of a result, when the task gave no start and end and the default
+// range was used (there may be more results outside it).
+const rangeLead = (a, b) => `For x fra ${ex(a)} til ${ex(b)} `;
+
+export function solveForSentence({ name, k, xs, a, b, d, X, Y, defaultRange = false }) {
   const fk = ex(k);
   let main;
   if (xs.length === 0) {
     main = `Grafen til ${name} og linjen y = ${fk} skjærer ikke hverandre for x fra ${ex(a)} til ${ex(b)}.`;
   } else {
-    main = `Grafen til ${name} og linjen y = ${fk} skjærer hverandre når ${join(xs.map((x) => `x = ${formatNumber(x, d)}`))}.`;
+    const when = join(xs.map((x) => `x = ${formatNumber(x, d)}`));
+    main = defaultRange
+      ? `${rangeLead(a, b)}skjærer grafen til ${name} og linjen y = ${fk} hverandre når ${when}.`
+      : `Grafen til ${name} og linjen y = ${fk} skjærer hverandre når ${when}.`;
     if (xs.length === 1 && X && Y) main += ` Det betyr at ${Y} er ${fk} når ${X} er ${formatNumber(xs[0], d)}.`;
   }
   return {
@@ -47,50 +55,62 @@ export function solveForSentence({ name, k, xs, a, b, d, X, Y }) {
   };
 }
 
-export function intersectionSentence({ f, g, points, a, b, d, X, Y }) {
+export function intersectionSentence({ f, g, points, a, b, d, X, Y, defaultRange = false }) {
   const examples = ['Jeg har brukt verktøyet «Skjæring mellom to objekt» i GeoGebra.'];
   if (points.length === 0) {
     return { main: `Ingen skjæringspunkt mellom ${f} og ${g} for x fra ${ex(a)} til ${ex(b)}.`, examples };
   }
   if (points.length === 1) {
     const p = points[0];
-    let main = `Skjæringspunktet mellom ${f} og ${g} er ${pt(p, d)}.`;
+    let main = defaultRange
+      ? `${rangeLead(a, b)}er skjæringspunktet mellom ${f} og ${g} ${pt(p, d)}.`
+      : `Skjæringspunktet mellom ${f} og ${g} er ${pt(p, d)}.`;
     if (X && Y) main += ` Det betyr at ${f} og ${g} har samme verdi, ${formatNumber(p.y, d)}, når ${X} er ${formatNumber(p.x, d)}.`;
     return { main, examples };
   }
-  return { main: `Skjæringspunktene mellom ${f} og ${g} er ${join(points.map((p) => pt(p, d)))}.`, examples };
+  const all = join(points.map((p) => pt(p, d)));
+  return {
+    main: defaultRange
+      ? `${rangeLead(a, b)}er skjæringspunktene mellom ${f} og ${g} ${all}.`
+      : `Skjæringspunktene mellom ${f} og ${g} er ${all}.`,
+    examples,
+  };
 }
 
-export function extremumSentence({ name, result, a, b, d, X, Y }) {
+export function extremumSentence({ name, result, a, b, d, X, Y, defaultRange = false }) {
   const { tops, bottoms, maxAtEnd, minAtEnd } = result;
   const parts = [];
   const ctx = X && Y;
+  // With the default range the first sentence starts "For x fra 0 til 10 er toppunktet ...", and the
+  // end sentences name the range instead of "i intervallet".
+  const lead = (plain, inverted) => (defaultRange && !parts.length ? `${rangeLead(a, b)}er ${inverted}` : plain);
+  const inRange = defaultRange ? `for x fra ${ex(a)} til ${ex(b)}` : 'i intervallet';
 
   if (tops.length === 1) {
     const p = tops[0];
-    let s = `Toppunktet er ${pt(p, d)}.`;
+    let s = `${lead('Toppunktet er', 'toppunktet')} ${pt(p, d)}.`;
     if (ctx) s += ` Det betyr at ${Y} var høyest når ${X} var ${formatNumber(p.x, d)}, og da var ${Y} ${formatNumber(p.y, d)}.`;
     parts.push(s);
   } else if (tops.length > 1) {
-    parts.push(`Toppunktene er ${join(tops.map((p) => pt(p, d)))}.`);
+    parts.push(`${lead('Toppunktene er', 'toppunktene')} ${join(tops.map((p) => pt(p, d)))}.`);
   }
 
   if (bottoms.length === 1) {
     const p = bottoms[0];
-    let s = `Bunnpunktet er ${pt(p, d)}.`;
+    let s = `${lead('Bunnpunktet er', 'bunnpunktet')} ${pt(p, d)}.`;
     if (ctx) s += ` Det betyr at ${Y} var lavest når ${X} var ${formatNumber(p.x, d)}, og da var ${Y} ${formatNumber(p.y, d)}.`;
     parts.push(s);
   } else if (bottoms.length > 1) {
-    parts.push(`Bunnpunktene er ${join(bottoms.map((p) => pt(p, d)))}.`);
+    parts.push(`${lead('Bunnpunktene er', 'bunnpunktene')} ${join(bottoms.map((p) => pt(p, d)))}.`);
   }
 
   // The end x is a or b, which the student typed: echoed exactly.
   const endText = (e) => (e.end === 'start' ? 'starten' : 'slutten');
   if (maxAtEnd) {
-    parts.push(`Den største verdien i intervallet er ${name}(${ex(maxAtEnd.x)}) = ${formatNumber(maxAtEnd.y, d)}, ved ${endText(maxAtEnd)} av intervallet.`);
+    parts.push(`Den største verdien ${inRange} er ${name}(${ex(maxAtEnd.x)}) = ${formatNumber(maxAtEnd.y, d)}, ved ${endText(maxAtEnd)} av intervallet.`);
   }
   if (minAtEnd) {
-    parts.push(`Den minste verdien i intervallet er ${name}(${ex(minAtEnd.x)}) = ${formatNumber(minAtEnd.y, d)}, ved ${endText(minAtEnd)} av intervallet.`);
+    parts.push(`Den minste verdien ${inRange} er ${name}(${ex(minAtEnd.x)}) = ${formatNumber(minAtEnd.y, d)}, ved ${endText(minAtEnd)} av intervallet.`);
   }
 
   const main = parts.length
@@ -115,11 +135,18 @@ const MODEL_OBJECT = {
 };
 
 // r2 is given when the model was chosen automatically: one sentence says why, with R² to 4 decimals.
-export function regressionSentence({ expr, name, model, X, Y, r2 }) {
+// bestR2 is the highest R² of all models tried. If the chosen model's R² is lower, it was chosen
+// because it is simpler and within 0,01 of the best, and the sentence says so.
+export function regressionSentence({ expr, name, model, X, Y, r2, bestR2 }) {
   const intro = MODEL_INTRO[model];
   if (!intro) throw new Error(`Ukjent modell: ${model}`);
-  const why = r2 === undefined ? ''
-    : ` Jeg valgte ${MODEL_OBJECT[model]} fordi den passer best med tallene (R² = ${formatFixed(r2, 4)}).`;
+  let why = '';
+  if (r2 !== undefined) {
+    const simpler = bestR2 !== undefined && r2 < bestR2;
+    why = simpler
+      ? ` Jeg valgte ${MODEL_OBJECT[model]} fordi den er enklest og passer nesten like godt som den beste (R² = ${formatFixed(r2, 4)}).`
+      : ` Jeg valgte ${MODEL_OBJECT[model]} fordi den passer best med tallene (R² = ${formatFixed(r2, 4)}).`;
+  }
   return {
     main: `Jeg har lagt inn tallene i regnearket i GeoGebra og brukt regresjonsanalyse. ${intro} ${expr}.${why}${name ? hereSentence(name, X, Y) : ''}`,
     examples: ['Modellen passer godt med tallene i tabellen, fordi punktene ligger nær grafen.'],
@@ -153,4 +180,45 @@ export function percentChangeSentence({ from, to, diff, percent, d, Y }) {
   if (percent === 0 || shown === '0') main += ' Verdien er uendret.';
   else main += ` Det er ${percent < 0 ? 'en nedgang' : 'en økning'} på ${shown} %.`;
   return { main, examples: ['Prosentvis endring = endring / startverdi · 100 %.'] };
+}
+
+// What the function value did, for the rate sentences: Y if given, else "funksjonsverdien".
+const whatChanges = (Y) => Y || 'funksjonsverdien';
+
+// Question 5. v is computed (rounded to d); x1 and x2 were typed (echoed exactly).
+export function averageRateSentence({ x1, x2, v, d, Y }) {
+  const who = whatChanges(Y);
+  let main = `Den gjennomsnittlige vekstfarten fra x = ${ex(x1)} til x = ${ex(x2)} er ${formatNumber(v, d)}.`;
+  const dir = changeWord(v, d);
+  if (dir === 'null') main += ` Det betyr at ${who} i gjennomsnitt var uendret i dette intervallet.`;
+  else main += ` Det betyr at ${who} i gjennomsnitt ${dir === 'opp' ? 'økte' : 'minket'} med ${formatNumber(Math.abs(v), d)} per enhet på x-aksen i dette intervallet.`;
+  return {
+    main,
+    examples: ['Jeg har tegnet linjen gjennom de to punktene. Stigningstallet til linjen er den gjennomsnittlige vekstfarten.'],
+  };
+}
+
+// Question 6. v = f'(x0), rounded to d; x0 was typed (echoed exactly).
+export function instantRateSentence({ x0, v, d, Y }) {
+  const who = whatChanges(Y);
+  let main = `Den momentane vekstfarten når x = ${ex(x0)} er ${formatNumber(v, d)}.`;
+  const dir = changeWord(v, d);
+  if (dir === 'null') main += ` Det betyr at ${who} verken økte eller minket akkurat da.`;
+  else main += ` Det betyr at ${who} ${dir === 'opp' ? 'økte' : 'minket'} med ${formatNumber(Math.abs(v), d)} per enhet på x-aksen akkurat da.`;
+  return {
+    main,
+    examples: ['Jeg har tegnet tangenten i punktet. Stigningstallet til tangenten er den momentane vekstfarten.'],
+  };
+}
+
+// Question 10. x and y are rounded to d (a whole number shows as one).
+export function equationSystemSentence({ x, y, d, xName, yName }) {
+  const fx = formatNumber(x, d);
+  const fy = formatNumber(y, d);
+  let main = `Løsningen er x = ${fx} og y = ${fy}.`;
+  if (xName && yName) main += ` Det betyr at ${xName} er ${fx} og ${yName} er ${fy}.`;
+  return {
+    main,
+    examples: ['Jeg har skrevet inn begge likningene i GeoGebra og funnet skjæringspunktet mellom linjene.'],
+  };
 }

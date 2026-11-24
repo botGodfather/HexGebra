@@ -13,6 +13,8 @@ import {
   stripFunctionPrefix,
   validateFunctionName,
   formatFixed,
+  isNumberExpression,
+  parseDomain,
 } from '../src/lib/format.js';
 
 test('formatNumber', () => {
@@ -161,4 +163,61 @@ test('formatFixed keeps exactly d decimals with a decimal comma', () => {
   assert.equal(formatFixed(0.99995, 4), '1,0000');
   assert.equal(formatFixed(-0.25, 2), '-0,25');
   assert.equal(formatFixed(3, 0), '3');
+});
+
+test('validateFunctionName rejects spreadsheet cells, axis names and regression list labels (round 2 D)', () => {
+  const msg = 'Ugyldig navn. Bruk f.eks. K eller K_1.';
+  for (const n of ['A1', 'B2', 'AA10', 'abc12', 'Z99', 'xAxis', 'yAxis', 'zAxis', 'xaxis', 'liste1', 'liste_1', 'liste12', 'Liste3']) {
+    assert.equal(validateFunctionName(n), msg, n);
+  }
+  // Still fine: a cell-like name with a letter after the digits, four letters before them, or a list-like word.
+  for (const n of ['A1b', 'Kost1', 'K_1', 'liste', 'listeA', 'Axis']) assert.equal(validateFunctionName(n), null, n);
+});
+
+test('normalizeExpression keeps π, ℯ, ≤, ≥ and % and maps a typed pi to π', () => {
+  assert.equal(normalizeExpression('π*x^2'), 'π*x^2');
+  assert.equal(normalizeExpression('ℯ^x'), 'ℯ^x');
+  assert.equal(normalizeExpression('If(x ≤ 2, x, 2)'), 'If(x ≤ 2, x, 2)');
+  assert.equal(normalizeExpression('If(x≥2,5, x, 2)'), 'If(x≥2.5, x, 2)');
+  assert.equal(normalizeExpression('5% * x'), '5% * x');
+  assert.equal(normalizeExpression('2,5%·x'), '2.5%*x');
+  assert.equal(normalizeExpression('pi*x^2'), 'π*x^2');
+  assert.equal(normalizeExpression('2pi x'), '2π x');
+  assert.equal(normalizeExpression('2pix'), '2πx');
+  assert.equal(normalizeExpression('Pi/2'), 'π/2');
+  assert.equal(normalizeExpression('sin(pi)'), 'sin(π)');
+  // pi inside a longer name is left alone.
+  assert.equal(normalizeExpression('spin(x) + pi_1 + pix2 + kpi'), 'spin(x) + pi_1 + pix2 + kpi');
+});
+
+test('parseNumber leaves symbols to GeoGebra (NaN, never a wrong number)', () => {
+  for (const s of ['π', '2π', 'ℯ', '5%', '5 %', '≤3', '3≥', 'sqrt(2)']) assert.ok(Number.isNaN(parseNumber(s)), s);
+});
+
+test('isNumberExpression accepts only number expressions GeoGebra may evaluate', () => {
+  for (const s of ['π', '2π', 'π/2', 'ℯ^2', '5%', 'sqrt(2)', '√(2)', '(1)/(3)', '2*π', '3^2', '1,5*2', 'pi/4', '2 + 3']) {
+    assert.equal(isNumberExpression(s), true, s);
+  }
+  for (const s of ['', 'x', '2x', 'k', '3≤4', '3≥4', '3<4', 'a=1', 'f(2)', 'Intersect(f, g)', 'e', '1;2']) {
+    assert.equal(isNumberExpression(s), false, s);
+  }
+});
+
+test('parseDomain: both empty is the default 0 to 10, one empty or a wrong order is refused', () => {
+  assert.deepEqual(parseDomain('', ''), { a: undefined, b: undefined, lo: 0, hi: 10, isDefault: true });
+  assert.deepEqual(parseDomain(' ', '  '), { a: undefined, b: undefined, lo: 0, hi: 10, isDefault: true });
+  assert.deepEqual(parseDomain('0', '24'), { a: 0, b: 24, lo: 0, hi: 24, isDefault: false });
+  assert.deepEqual(parseDomain('-1,5', '2'), { a: -1.5, b: 2, lo: -1.5, hi: 2, isDefault: false });
+  assert.deepEqual(parseDomain('0', ''), { error: 'Fyll ut både «fra x =» og «til x =», eller la begge stå tomme.' });
+  assert.deepEqual(parseDomain('', '5'), { error: 'Fyll ut både «fra x =» og «til x =», eller la begge stå tomme.' });
+  const order = { error: 'Sjekk at «fra x =» er mindre enn «til x =», og at begge er tall.' };
+  assert.deepEqual(parseDomain('5', '5'), order);
+  assert.deepEqual(parseDomain('6', '5'), order);
+  assert.deepEqual(parseDomain('a', '5'), order);
+});
+
+test('parsePastedTableDetailed takes a number reader for symbol input', () => {
+  const read = (t) => (t === 'π' ? Math.PI : parseNumber(t));
+  assert.deepEqual(parsePastedTableDetailed('π\t2\n1\t3', read), { rows: [[Math.PI, 2], [1, 3]], skipped: [] });
+  assert.deepEqual(parsePastedTableDetailed('π\t2\n1\t3').rows, [[1, 3]]);
 });

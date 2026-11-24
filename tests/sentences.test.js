@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   graphSentence, valueAtSentence, solveForSentence, intersectionSentence,
   extremumSentence, regressionSentence, growthFactorSentence, valueAfterSentence,
-  percentChangeSentence,
+  percentChangeSentence, averageRateSentence, instantRateSentence, equationSystemSentence,
 } from '../src/lib/sentences.js';
 
 const X = 'antall timer etter kl. 06';
@@ -164,4 +164,72 @@ test('regression sentence explains an automatic model choice', () => {
   // The choice comes right after the model, before the context.
   assert.equal(regressionSentence({ expr: 'K(x) = 2x + 3', name: 'K', model: 'lineær', r2: 0.99812, X: 'år', Y: 'pris' }).main,
     open + 'Den lineære modellen er K(x) = 2x + 3. Jeg valgte den lineære modellen fordi den passer best med tallene (R² = 0,9981). Her er x år og K(x) pris.');
+});
+
+test('regression sentence when a simpler model was chosen within 0,01 of the best (round 2 D)', () => {
+  const open = 'Jeg har lagt inn tallene i regnearket i GeoGebra og brukt regresjonsanalyse. ';
+  assert.equal(regressionSentence({ expr: 'f(x) = 2x + 3', name: 'f', model: 'lineær', r2: 0.9981, bestR2: 0.999 }).main,
+    open + 'Den lineære modellen er f(x) = 2x + 3. Jeg valgte den lineære modellen fordi den er enklest og passer nesten like godt som den beste (R² = 0,9981).');
+  assert.equal(regressionSentence({ expr: 'E', model: 'eksponentiell', r2: 0.995, bestR2: 0.998 }).main,
+    open + 'Den eksponentielle modellen er E. Jeg valgte den eksponentielle modellen fordi den er enklest og passer nesten like godt som den beste (R² = 0,9950).');
+  // The chosen model has the highest R² (also on a tie): "passer best".
+  assert.equal(regressionSentence({ expr: 'E', model: 'lineær', r2: 0.999, bestR2: 0.999 }).main,
+    open + 'Den lineære modellen er E. Jeg valgte den lineære modellen fordi den passer best med tallene (R² = 0,9990).');
+  assert.equal(regressionSentence({ expr: 'E', model: 'potens', r2: 0.9 }).main,
+    open + 'Potensmodellen er E. Jeg valgte potensmodellen fordi den passer best med tallene (R² = 0,9000).');
+});
+
+test('average rate of change (question 5)', () => {
+  const ex = ['Jeg har tegnet linjen gjennom de to punktene. Stigningstallet til linjen er den gjennomsnittlige vekstfarten.'];
+  let r = averageRateSentence({ x1: 1, x2: 3, v: 4, d: 2 });
+  assert.equal(r.main, 'Den gjennomsnittlige vekstfarten fra x = 1 til x = 3 er 4. Det betyr at funksjonsverdien i gjennomsnitt økte med 4 per enhet på x-aksen i dette intervallet.');
+  assert.deepEqual(r.examples, ex);
+  r = averageRateSentence({ x1: 0, x2: 2.5, v: -12.3456, d: 2, Y: 'temperaturen' });
+  assert.equal(r.main, 'Den gjennomsnittlige vekstfarten fra x = 0 til x = 2,5 er -12,35. Det betyr at temperaturen i gjennomsnitt minket med 12,35 per enhet på x-aksen i dette intervallet.');
+  r = averageRateSentence({ x1: 0, x2: 1, v: 0.001, d: 2, Y: 'prisen' });
+  assert.equal(r.main, 'Den gjennomsnittlige vekstfarten fra x = 0 til x = 1 er 0. Det betyr at prisen i gjennomsnitt var uendret i dette intervallet.');
+  // Typed values are echoed exactly, only v is rounded.
+  assert.ok(averageRateSentence({ x1: 1.125, x2: 3, v: 4.444, d: 1 }).main.startsWith('Den gjennomsnittlige vekstfarten fra x = 1,125 til x = 3 er 4,4.'));
+});
+
+test('instantaneous rate of change (question 6)', () => {
+  let r = instantRateSentence({ x0: 3, v: 6, d: 2 });
+  assert.equal(r.main, 'Den momentane vekstfarten når x = 3 er 6. Det betyr at funksjonsverdien økte med 6 per enhet på x-aksen akkurat da.');
+  assert.deepEqual(r.examples, ['Jeg har tegnet tangenten i punktet. Stigningstallet til tangenten er den momentane vekstfarten.']);
+  r = instantRateSentence({ x0: 22, v: -1.5, d: 2, Y: 'vannstanden' });
+  assert.equal(r.main, 'Den momentane vekstfarten når x = 22 er -1,5. Det betyr at vannstanden minket med 1,5 per enhet på x-aksen akkurat da.');
+  r = instantRateSentence({ x0: 12, v: 1e-12, d: 2 });
+  assert.equal(r.main, 'Den momentane vekstfarten når x = 12 er 0. Det betyr at funksjonsverdien verken økte eller minket akkurat da.');
+});
+
+test('two unknowns (question 10)', () => {
+  let r = equationSystemSentence({ x: 497, y: 251, d: 2 });
+  assert.equal(r.main, 'Løsningen er x = 497 og y = 251.');
+  assert.deepEqual(r.examples, ['Jeg har skrevet inn begge likningene i GeoGebra og funnet skjæringspunktet mellom linjene.']);
+  r = equationSystemSentence({ x: 499.0000000001, y: 248.99999999, d: 2, xName: 'prisen på en T-skjorte', yName: 'prisen på en bukse' });
+  assert.equal(r.main, 'Løsningen er x = 499 og y = 249. Det betyr at prisen på en T-skjorte er 499 og prisen på en bukse er 249.');
+  r = equationSystemSentence({ x: 1 / 3, y: -2.5, d: 2, xName: 'prisen' });
+  assert.equal(r.main, 'Løsningen er x = 0,33 og y = -2,5.');
+});
+
+test('the default range 0 to 10 is said in the sentence', () => {
+  assert.equal(solveForSentence({ name: 'f', k: 80, xs: [6.3], a: 0, b: 10, d: 1, defaultRange: true }).main,
+    'For x fra 0 til 10 skjærer grafen til f og linjen y = 80 hverandre når x = 6,3.');
+  assert.equal(solveForSentence({ name: 'f', k: 80, xs: [6.3], a: 0, b: 10, d: 1, defaultRange: true, X: 'tid', Y: 'temperaturen' }).main,
+    'For x fra 0 til 10 skjærer grafen til f og linjen y = 80 hverandre når x = 6,3. Det betyr at temperaturen er 80 når tid er 6,3.');
+  assert.equal(solveForSentence({ name: 'f', k: 80, xs: [], a: 0, b: 10, d: 1, defaultRange: true }).main,
+    'Grafen til f og linjen y = 80 skjærer ikke hverandre for x fra 0 til 10.');
+  assert.equal(intersectionSentence({ f: 'f', g: 'g', points: [{ x: 2, y: 5 }], a: 0, b: 10, d: 2, defaultRange: true }).main,
+    'For x fra 0 til 10 er skjæringspunktet mellom f og g (2, 5).');
+  assert.equal(intersectionSentence({ f: 'f', g: 'g', points: [{ x: 2, y: 5 }, { x: 3, y: 6 }], a: 0, b: 10, d: 2, defaultRange: true }).main,
+    'For x fra 0 til 10 er skjæringspunktene mellom f og g (2, 5) og (3, 6).');
+  const top = { tops: [{ x: 5, y: 9 }], bottoms: [], maxAtEnd: null, minAtEnd: { x: 0, y: 1, end: 'start' } };
+  assert.equal(extremumSentence({ name: 'f', result: top, a: 0, b: 10, d: 2, defaultRange: true }).main,
+    'For x fra 0 til 10 er toppunktet (5, 9). Den minste verdien for x fra 0 til 10 er f(0) = 1, ved starten av intervallet.');
+  const ends = { tops: [], bottoms: [{ x: 5, y: 1 }], maxAtEnd: { x: 10, y: 26, end: 'slutt' }, minAtEnd: null };
+  assert.equal(extremumSentence({ name: 'f', result: ends, a: 0, b: 10, d: 2, defaultRange: true }).main,
+    'For x fra 0 til 10 er bunnpunktet (5, 1). Den største verdien for x fra 0 til 10 er f(10) = 26, ved slutten av intervallet.');
+  const many = { tops: [{ x: 1, y: 2 }, { x: 3, y: 4 }], bottoms: [], maxAtEnd: null, minAtEnd: null };
+  assert.equal(extremumSentence({ name: 'f', result: many, a: 0, b: 10, d: 2, defaultRange: true }).main,
+    'For x fra 0 til 10 er toppunktene (1, 2) og (3, 4).');
 });

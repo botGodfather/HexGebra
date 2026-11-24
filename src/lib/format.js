@@ -37,16 +37,48 @@ export function parseNumber(s) {
   return Number(withDot);
 }
 
+// A typed "pi" on its own (or right before x, as in "2pix") is π. Inside a longer name it is left alone.
+const TYPED_PI = /(?<![A-Za-zÆØÅæøå_])pi(?=x(?![A-Za-zÆØÅæøå_\d])|(?![A-Za-zÆØÅæøå_\d]))/gi;
+
 // Clean pasted or typed function input before it is sent to GeoGebra:
 // unicode minus, middle dot and multiplication sign become ASCII operators,
-// and a decimal comma between two digits becomes a point. Other commas
-// (argument separators, spaced commas) are left alone; "²" is kept as is.
+// a decimal comma between two digits becomes a point, and a typed pi becomes π. Other commas
+// (argument separators, spaced commas) are left alone; "²", π, ℯ, ≤, ≥ and % are kept as they are
+// (GeoGebra 5.4 reads π and ℯ as the exact constants and % as /100).
 export function normalizeExpression(s) {
   return String(s)
     .trim()
     .replace(/−/g, '-')
     .replace(/[·×]/g, '*')
-    .replace(/(?<=\d),(?=\d)/g, '.');
+    .replace(/(?<=\d),(?=\d)/g, '.')
+    .replace(TYPED_PI, 'π');
+}
+
+// True if text is a plain number expression GeoGebra may evaluate for a number field: digits, operators,
+// parentheses, π, ℯ, %, √ and the words sqrt and pi. No variables, comparisons or commands, so the
+// result is always a number (never e.g. 3≤4 = true = 1).
+export function isNumberExpression(text) {
+  const t = String(text).trim();
+  if (!t || !/\d|π|pi/i.test(t)) return false;
+  return /^[\d.,+\-−*·×/^()πℯ%√²³\s]*$/.test(t.replace(/sqrt|pi/gi, ''));
+}
+
+export const DOMAIN_ONE_EMPTY = 'Fyll ut både «fra x =» og «til x =», eller la begge stå tomme.';
+export const DOMAIN_ORDER = 'Sjekk at «fra x =» er mindre enn «til x =», og at begge er tall.';
+// The range used for the view and for interval questions when the task gives no start and end.
+export const DEFAULT_RANGE = { lo: 0, hi: 10 };
+
+// The function's domain from the "fra x =" / "til x =" texts. Both empty: no restriction (a, b
+// undefined) and the default range 0 to 10 for the view and interval questions.
+export function parseDomain(aText, bText, read = parseNumber) {
+  const ea = String(aText).trim() === '';
+  const eb = String(bText).trim() === '';
+  if (ea && eb) return { a: undefined, b: undefined, lo: DEFAULT_RANGE.lo, hi: DEFAULT_RANGE.hi, isDefault: true };
+  if (ea || eb) return { error: DOMAIN_ONE_EMPTY };
+  const a = read(aText);
+  const b = read(bText);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || a >= b) return { error: DOMAIN_ORDER };
+  return { a, b, lo: a, hi: b, isDefault: false };
 }
 
 // Convert a GeoGebra value string to Norwegian display: each decimal literal
@@ -104,35 +136,35 @@ export function nextFunctionName(existing) {
 }
 
 // Parse a pasted table into [x, y] rows (see parsePastedTableDetailed).
-export function parsePastedTable(text) {
-  return parsePastedTableDetailed(text).rows;
+export function parsePastedTable(text, read = parseNumber) {
+  return parsePastedTableDetailed(text, read).rows;
 }
 
 // Parse a pasted table into { rows: [x, y][], skipped: line numbers }. Accepts one pair per line (separated by tab, semicolon or
 // spaces; decimal comma allowed), or the exam-PDF form with all x values on one line and all y
 // values on the next. Leading header words (e.g. "År", "x", "Antall") are skipped. In row mode,
 // `skipped` lists the (1-based) lines that are not a number pair, apart from header lines before
-// the first pair.
-export function parsePastedTableDetailed(text) {
+// the first pair. `read` turns one cell into a number (NaN if it is not one).
+export function parsePastedTableDetailed(text, read = parseNumber) {
   const lines = String(text)
     .split(/\r?\n/)
     .map((l, i) => Object.assign(l.trim().split(/[;\t]+|\s+/).filter((t) => t !== ''), { lineNo: i + 1 }))
     .filter((t) => t.length > 0);
-  const isNum = (t) => Number.isFinite(parseNumber(t));
+  const isNum = (t) => Number.isFinite(read(t));
 
   if (lines.length === 2) {
     const heads = lines.map((t) => !isNum(t[0]));
     const [xs, ys] = lines.map((t, i) => (heads[i] ? t.slice(1) : t));
     const bothHeaded = heads[0] && heads[1];
     if (xs.length === ys.length && xs.length >= 1 && (bothHeaded || xs.length >= 3) && xs.every(isNum) && ys.every(isNum)) {
-      return { rows: xs.map((x, i) => [parseNumber(x), parseNumber(ys[i])]), skipped: [] };
+      return { rows: xs.map((x, i) => [read(x), read(ys[i])]), skipped: [] };
     }
   }
 
   const rows = [];
   const skipped = [];
   for (const t of lines) {
-    if (t.length === 2 && t.every(isNum)) rows.push([parseNumber(t[0]), parseNumber(t[1])]);
+    if (t.length === 2 && t.every(isNum)) rows.push([read(t[0]), read(t[1])]);
     else if (rows.length > 0 || t.some(isNum)) skipped.push(t.lineNo);
   }
   return { rows, skipped };
@@ -155,7 +187,11 @@ const BUILT_IN = ['sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'asin', 'acos', 'ata
   'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh', 'sqrt', 'cbrt', 'nroot', 'abs', 'sgn', 'sign', 'ln', 'log', 'lg',
   'ld', 'exp', 'floor', 'ceil', 'round', 'random', 'gamma', 'beta', 'erf', 'arg', 'real', 'imaginary', 'conjugate',
   'fractionalpart', 'psi', 'zeta'];
-const FORBIDDEN = new Set([...GGB_COMMAND_NAMES, ...BUILT_IN].map((n) => n.toLowerCase()));
+const FORBIDDEN = new Set([...GGB_COMMAND_NAMES, ...BUILT_IN, 'xAxis', 'yAxis', 'zAxis'].map((n) => n.toLowerCase()));
+// A1, B2, AA10: GeoGebra reads these as spreadsheet cells.
+const CELL_NAME = /^[A-Za-z]{1,3}[0-9]+$/;
+// liste1, liste_1: the labels the regression question gives its list.
+const LIST_NAME = /^liste_?[0-9]+$/i;
 
 // A name the student typed for a new function. Returns null if it can be used, else the error text.
 // GeoGebra command names are compared without case (GeoGebra reads commands case-insensitively).
@@ -164,5 +200,6 @@ export function validateFunctionName(name) {
   if (!NAME_PATTERN.test(n)) return INVALID_NAME;
   if (RESERVED.has(n) || n.toLowerCase() === 'pi') return INVALID_NAME;
   if (FORBIDDEN.has(n.toLowerCase())) return INVALID_NAME;
+  if (CELL_NAME.test(n) || LIST_NAME.test(n)) return INVALID_NAME;
   return null;
 }

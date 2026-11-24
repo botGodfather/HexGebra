@@ -67,3 +67,16 @@ export function fit(name, list, model) {
   if (!body) throw new Error(`Ukjent modell: ${model}`);
   return `${name}(x)=${body}`;
 }
+
+// View box that shows the point (x, y) and the origin, so both axes are in the picture.
+export function pointViewBox(x, y) {
+  const span = (p) => {
+    const lo = Math.min(0, p);
+    const hi = Math.max(0, p);
+    const pad = Math.max((hi - lo) * 0.2, 1);
+    return [lo - pad, hi + pad];
+  };
+  const [xmin, xmax] = span(x);
+  const [ymin, ymax] = span(y);
+  return { xmin, xmax, ymin, ymax };
+}
