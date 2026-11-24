@@ -101,6 +101,16 @@ registerQuestion({
             const pt = ggb.xy(l);
             if (Number.isFinite(pt.x) && Number.isFinite(pt.y)) { xs.push(pt.x); created.push(l); } else ggb.del(l);
           }
+          // A touch (f(x) = k without crossing, like x^2 and y = 0) is not always found by Intersect:
+          // it is an extremum of f(x) - k with the value 0. Those points are looked for and deleted again.
+          const diffExpr = p.expr === undefined ? `${name}(x) - (${ggbNumber(p.k)})` : `${name}(x) - ${g}(x)`;
+          const api = ggb.getApplet();
+          for (const l of ggb.tryCmdLabels(`Extremum(${diffExpr}, ${ggbNumber(lo)}, ${ggbNumber(hi)})`)) {
+            const x = api.getXcoord(l);
+            const y = api.getYcoord(l);
+            if (api.isDefined(l) && Number.isFinite(x) && Number.isFinite(y) && Math.abs(y) < 1e-7) xs.push(x);
+            try { if (api.exists(l)) api.deleteObject(l); } catch { /* ignore */ }
+          }
           const r = solveInequality({ lo, hi, crossings: xs, diffAt, op: p.op });
           q.lastResult = r;
           return {

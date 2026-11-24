@@ -13,7 +13,7 @@ import {
 } from '../sheet.js';
 import { getDecimals } from '../settings.js';
 import { parseNumber } from '../../lib/format.js';
-import { overviewCells, bestRows, columnLetter } from '../../lib/overview.js';
+import { overviewCells, bestRows, columnLetter, formulaError } from '../../lib/overview.js';
 import { pointList, viewBox } from '../../lib/commands.js';
 import { overviewSentence } from '../../lib/sentences.js';
 import { freeLabel, FN_ID } from './graph.js';
@@ -33,6 +33,7 @@ export const NO_COLUMN = 'Fyll ut minst én kolonne med overskrift og formel.';
 const noFormula = (heading) => `Skriv en formel med x for kolonnen «${heading}».`;
 const noHeading = (i) => `Skriv en overskrift for kolonne ${i}.`;
 const emptyMarked = (i) => `Kolonne ${i} er tom. Velg en kolonne med formel i «i kolonne», eller «ingen» i «Marker».`;
+const notNumeric = (heading) => `Formelen i kolonnen «${heading}» gir ikke tall. Den kan bare bruke x som variabel.`;
 const noNumbers = (heading) => `Formelen i kolonnen «${heading}» gir ingen tall i tabellen.`;
 
 function textInput(id, key, placeholder, math = false) {
@@ -102,6 +103,8 @@ registerQuestion({
         if (!heading && !formula) continue;
         if (!formula) return { error: noFormula(heading) };
         if (!heading) return { error: noHeading(i + 1) };
+        const bad = formulaError(formula);
+        if (bad) return { error: bad };
         indexOf[i] = columns.length;
         columns.push({ heading, formula });
       }
@@ -140,6 +143,13 @@ registerQuestion({
           runTracker.claim(ID, targets);
           hideCells(targets);
           if (ggb.cmdFailureCount() !== failures) return false;
+          // Every formula cell must be a number (a formula with another variable would not be).
+          for (let c = 1; c <= r.columns.length; c++) {
+            if (rows.some((row) => ggb.getApplet().getObjectType(`${columnLetter(c)}${row}`) !== 'numeric')) {
+              message = notNumeric(r.columns[c - 1].heading);
+              return false;
+            }
+          }
           const xs = rows.map((row) => ggb.value(`A${row}`));
           const values = rows.map((row) => ggb.value(`${col}${row}`));
           if (!values.some(Number.isFinite)) { message = noNumbers(r.columns[r.marked].heading); return false; }

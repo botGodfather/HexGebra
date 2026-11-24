@@ -64,12 +64,12 @@ export async function mayWriteCells(err, formId, targets, { notReplaced }) {
 }
 
 // Makes room for formId's table in targets: lists fitted to the cells are kept as they are
-// (freezeListsOn), and the other table questions' cells are deleted. Call inside safeRun after
-// runTracker.begin, before writing; record the written cells with runTracker.claim. False if a list
-// could not be kept.
+// (freezeListsOn), and all the other table questions' cells are deleted, also those formId writes
+// again, so what depends on them goes too (their point lists, a marked row's colour). Call inside
+// safeRun after runTracker.begin, before writing; record the written cells with runTracker.claim.
+// False if a list could not be kept.
 export function takeCells(formId, targets) {
-  const set = new Set(targets);
-  const others = otherSheetCells(formId).filter((c) => !set.has(c));
+  const others = otherSheetCells(formId);
   if (!freezeListsOn([...targets, ...others])) return false;
   for (const c of others) if (ggb.exists(c)) ggb.del(c);
   runTracker.release(others);

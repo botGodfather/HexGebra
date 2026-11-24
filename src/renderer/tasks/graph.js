@@ -221,7 +221,10 @@ registerQuestion({
           const got = ggb.cmdLabels(intersectAt(freeLabel('A'), name, line, `(${ggbNumber(x0)}, 0)`));
           const point = got[0];
           const pt = point ? ggb.xy(point) : { x: NaN, y: NaN };
-          const defined = Number.isFinite(pt.x) && Number.isFinite(pt.y);
+          // The point must agree with f(x0) itself; anything else would be a wrong number.
+          const fy = ggb.value(`${name}(${ggbNumber(x0)})`);
+          const defined = Number.isFinite(pt.x) && Number.isFinite(pt.y) && Number.isFinite(fy)
+            && Math.abs(pt.y - fy) <= 1e-9 * Math.max(1, Math.abs(fy));
           if (!defined) {
             // f is not defined at x0: nothing is left drawn, and the message says why.
             for (const l of [...got, line]) if (ggb.exists(l)) ggb.del(l);

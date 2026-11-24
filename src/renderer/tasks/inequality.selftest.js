@@ -29,6 +29,21 @@ registerCases('inequality', [
     }),
   },
   {
+    name: 'card 4: single points are not lost: x^2 ≤ 0 only at 0, x > 0 not at x = 0 (round 4 review)',
+    run: () => withPanel(async (t) => {
+      if (!(await t.run('ulikhet', { fn: 'x^2', a: '-5', b: '5', iop: 'le', ik: '0' }))) throw new Error('run failed: ' + t.error());
+      if (t.sentence() !== 'f(x) er høyst 0 bare når x = 0.') throw new Error('x^2 ≤ 0: ' + t.sentence());
+      if (!(await t.run('ulikhet', { iop: 'gt' }))) throw new Error('run failed: ' + t.error());
+      if (t.sentence() !== 'f(x) er over 0 når x er mellom -5 og 5 (men ikke x = 0). Det er et intervall på 10.') throw new Error('x^2 > 0: ' + t.sentence());
+      if (!(await t.run('ulikhet', { iop: 'ge' }))) throw new Error('run failed: ' + t.error());
+      if (t.sentence() !== 'f(x) er minst 0 for alle x fra -5 til 5.') throw new Error('x^2 ≥ 0: ' + t.sentence());
+      if (!(await t.run('ulikhet', { fn: 'x', a: '0', b: '10', iop: 'gt' }))) throw new Error('run failed: ' + t.error());
+      if (t.sentence() !== 'f(x) er over 0 når x er mellom 0 og 10 (men ikke x = 0). Det er et intervall på 10.') throw new Error('x > 0: ' + t.sentence());
+      if (!(await t.run('ulikhet', { fn: '-x', iop: 'ge' }))) throw new Error('run failed: ' + t.error());
+      if (t.sentence() !== 'f(x) er minst 0 bare når x = 0.') throw new Error('-x ≥ 0: ' + t.sentence());
+    }),
+  },
+  {
     name: 'card 4: always and never; the default range with its note and the context sentence',
     run: () => withPanel(async (t) => {
       if (!(await t.run('ulikhet', { fn: 'x^2+1', a: '-5', b: '5', iop: 'gt', ik: '0' }))) throw new Error('run failed: ' + t.error());

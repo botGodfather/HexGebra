@@ -105,6 +105,42 @@ registerCases('overview', [
     }),
   },
   {
+    name: 'replacing another card\'s table leaves none of its objects: no mark, no stray points (round 4 review)',
+    run: () => withPanel(async (t) => {
+      try {
+        const a = ggb.getApplet();
+        const yes = (fn) => { setDialogAnswerForTest(() => true); return fn().finally(() => setDialogAnswerForTest(null)); };
+        // Card 12 with a marked row and its points, then card 11 over it.
+        if (!(await t.run('oversikt', { ...BOX, orows: '5', ostep: '1', odraw: true }))) throw new Error('card 12 failed: ' + t.error());
+        if (bg('A5') !== '239,234,255') throw new Error('row not marked');
+        t.pick('modell');
+        t.fill({ fn: '2x+3' });
+        t.question('modell').setRows([[0, 3], [1, 5], [2, 7], [3, 9], [4, 11]]);
+        await yes(async () => { if (!(await t.click())) throw new Error('card 11 failed: ' + t.error()); });
+        for (const c of ['A2', 'A5', 'B5', 'C5', 'D5']) if (bg(c)) throw new Error(`${c} still coloured`);
+        let lists = a.getAllObjectNames('list');
+        if (lists.length !== 1 || !a.getDefinitionString(lists[0]).includes('(A6, B6)')) throw new Error('lists after card 11: ' + lists.map((l) => a.getDefinitionString(l)));
+        // Card 11, then card 12 with «Tegn punktene»: only card 12's points are left.
+        await yes(async () => { if (!(await t.run('oversikt', { orows: '3' }))) throw new Error('card 12 again failed: ' + t.error()); });
+        lists = a.getAllObjectNames('list');
+        if (lists.length !== 1 || a.getDefinitionString(lists[0]).includes('A5')) throw new Error('lists after card 12: ' + lists.map((l) => a.getDefinitionString(l)));
+        if (['C2', 'D4', 'A5'].some(ggb.exists)) throw new Error('old cells: ' + ggb.allNames());
+      } finally { ggb.setPerspective('AG'); }
+    }),
+  },
+  {
+    name: 'card 12: a formula may only use x as its variable (round 4 review)',
+    run: () => withPanel(async (t) => {
+      try {
+        for (const [f, msg] of [['xx', 'Formelen kan bare bruke x som variabel.'], ['a*x', 'Formelen kan bare bruke x som variabel.'], ['x>2', 'Formelen i kolonnen «Volum» gir ikke tall. Den kan bare bruke x som variabel.']]) {
+          if (await t.run('oversikt', { ...BOX, orows: '3', of1: f })) throw new Error(`${f} accepted`);
+          if (t.error() !== msg) throw new Error(`${f}: ` + t.error());
+          if (ggb.exists('B2')) throw new Error('cells left');
+        }
+      } finally { ggb.setPerspective('AG'); }
+    }),
+  },
+  {
     name: 'card 12: a marked row below the visible part is scrolled into view',
     run: () => withPanel(async (t) => {
       try {

@@ -12,7 +12,7 @@ import {
 } from '../sheet.js';
 import { ggbNumber } from '../../lib/format.js';
 import { modelCheckCells, pointList } from '../../lib/commands.js';
-import { deviations, negativeBounds } from '../../lib/modelCheck.js';
+import { deviations, negativeRegions } from '../../lib/modelCheck.js';
 import { modelCheckSentences } from '../../lib/sentences.js';
 import {
   runFunctionQuestion, viewFunctions, freeLabel, searchOutside, notDefinedAt,
@@ -82,10 +82,10 @@ registerQuestion({
             const list = freeLabel('punkter');
             ggb.cmd(pointList(list, rows.map((_, i) => [`A${i + 2}`, `B${i + 2}`])));
             created.push(list);
-            const { above, below } = negativeBounds(zerosAround(name, dev.xmin, dev.xmax), dev.xmin, dev.xmax);
+            const negative = negativeRegions(zerosAround(name, dev.xmin, dev.xmax));
             viewFunctions([name], dev.xmin, dev.xmax, { extraYs: rows.map((r) => r[1]) });
             q.lastDev = dev;
-            return { sentence: modelCheckSentences({ dev, d, above, below }) };
+            return { sentence: modelCheckSentences({ dev, d, negative }) };
           },
         });
         if (ok) {
