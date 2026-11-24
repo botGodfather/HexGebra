@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   defineFunction, pointOnGraph, horizontalLine, intersect, extremum, zoom,
-  viewBox, regressionCells, regressionList, fit,
+  viewBox, regressionCells, regressionList, fit, growthFunction,
 } from '../src/lib/commands.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
@@ -38,7 +38,14 @@ test('regression', () => {
 });
 test('fit', () => {
   assert.equal(fit('f', 'liste1', 'eksponentiell'), 'f(x)=FitGrowth(liste1)');
-  assert.equal(fit('f', 'liste1', 'lineær'), 'f(x)=FitLine(liste1)');
   assert.equal(fit('f', 'liste1', 'andregrad'), 'f(x)=FitPoly(liste1, 2)');
   assert.equal(fit('f', 'liste1', 'potens'), 'f(x)=FitPow(liste1)');
+});
+
+test('linear fit is a function, not a line (C2)', () => {
+  assert.equal(fit('f', 'liste1', 'lineær'), 'f(x)=Polynomial(FitLine(liste1))');
+});
+test('growthFunction parenthesises start and factor (M5)', () => {
+  assert.equal(growthFunction(-300, 1.04), '(-300)*(1.04)^x');
+  assert.equal(growthFunction(300, 0.85), '(300)*(0.85)^x');
 });

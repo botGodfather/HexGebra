@@ -18,6 +18,12 @@ export function formatNumber(n, decimals) {
   return sign + String(intPart) + (frac ? ',' + frac : '');
 }
 
+// A value the student typed (or an exact value such as a growth factor), echoed without rounding:
+// up to 10 decimals, trailing zeros stripped. Never use this for computed results.
+export function formatExact(n) {
+  return formatNumber(n, 10);
+}
+
 // Parse user input in Norwegian or English notation. Returns NaN if invalid.
 export function parseNumber(s) {
   const cleaned = String(s)
@@ -52,6 +58,39 @@ export function formatExpression(s, decimals) {
     .replace(/\s*\*\s*/g, ' · ');
 }
 
+// Base of a growth term (the b in a·b^x): d decimals, unless that shows exactly 1, which would hide
+// the growth. Then at least 4 decimals, more if needed, until the base differs from 1.
+function formatGrowthBase(b, d) {
+  let s = formatNumber(b, d);
+  if (s !== '1' || b === 1) return s;
+  for (let k = Math.max(d, 4); k <= 10; k++) {
+    s = formatNumber(b, k);
+    if (s !== '1') return s;
+  }
+  return s;
+}
+
+// GeoGebra's value string of a fitted model -> Norwegian display. A fitted line ("f: y = 2x + 3") is
+// shown as "f(x) = 2x + 3". Literals are rounded to d decimals (the growth base keeps enough decimals
+// to differ from 1), and terms that round to zero are dropped ("0x² + 2x + 1" -> "2x + 1").
+// Read the value string at full precision, so the rounding here is the only rounding.
+export function displayExpression(shown, d) {
+  let s = String(shown).trim().replace(/^(\w+):\s*y\s*=\s*/, '$1(x) = ');
+  s = s.replace(/(?<![A-Za-z_\d.])\d+(?:\.\d+)?(?=\^x)/g, (lit) => formatGrowthBase(Number(lit), d));
+  s = formatExpression(s, d);
+  // A coefficient that rounds to 1 is not written: "1x²" -> "x²", "-1x" -> "-x".
+  s = s.replace(/(?<![\d,.])1(?=x)/g, '');
+  // Leading zero term: "= 0x² + 2x" -> "= 2x", "= -0x² - 2x" -> "= -2x".
+  s = s.replace(/(=\s*)-?0x(?:²|\^2)?\s*([+-])\s*/, (m, eq, sign) => eq + (sign === '-' ? '-' : ''));
+  s = s.replace(/ [+-] 0x(?:²|\^2)?(?![\d^²,])/g, '');
+  return s.replace(/ [+-] 0$/, '');
+}
+
+// Strip a typed "f(x) =" or "y =" in front of a function expression.
+export function stripFunctionPrefix(s) {
+  return String(s).trim().replace(/^(?:[A-Za-z]\w*\s*\(\s*x\s*\)|[yY])\s*=\s*/, '');
+}
+
 // Next unused default function name: f, g, h, p, q, r, s, t, then f_1, g_1, ...
 export function nextFunctionName(existing) {
   const taken = new Set(existing);
@@ -63,13 +102,20 @@ export function nextFunctionName(existing) {
   }
 }
 
-// Parse a pasted table into [x, y] rows. Accepts one pair per line (separated by tab, semicolon or
-// spaces; decimal comma allowed), or the exam-PDF form with all x values on one line and all y
-// values on the next. Leading header words (e.g. "År", "x", "Antall") are skipped.
+// Parse a pasted table into [x, y] rows (see parsePastedTableDetailed).
 export function parsePastedTable(text) {
+  return parsePastedTableDetailed(text).rows;
+}
+
+// Parse a pasted table into { rows: [x, y][], skipped: line numbers }. Accepts one pair per line (separated by tab, semicolon or
+// spaces; decimal comma allowed), or the exam-PDF form with all x values on one line and all y
+// values on the next. Leading header words (e.g. "År", "x", "Antall") are skipped. In row mode,
+// `skipped` lists the (1-based) lines that are not a number pair, apart from header lines before
+// the first pair.
+export function parsePastedTableDetailed(text) {
   const lines = String(text)
     .split(/\r?\n/)
-    .map((l) => l.trim().split(/[;\t]+|\s+/).filter((t) => t !== ''))
+    .map((l, i) => Object.assign(l.trim().split(/[;\t]+|\s+/).filter((t) => t !== ''), { lineNo: i + 1 }))
     .filter((t) => t.length > 0);
   const isNum = (t) => Number.isFinite(parseNumber(t));
 
@@ -78,13 +124,15 @@ export function parsePastedTable(text) {
     const [xs, ys] = lines.map((t, i) => (heads[i] ? t.slice(1) : t));
     const bothHeaded = heads[0] && heads[1];
     if (xs.length === ys.length && xs.length >= 1 && (bothHeaded || xs.length >= 3) && xs.every(isNum) && ys.every(isNum)) {
-      return xs.map((x, i) => [parseNumber(x), parseNumber(ys[i])]);
+      return { rows: xs.map((x, i) => [parseNumber(x), parseNumber(ys[i])]), skipped: [] };
     }
   }
 
   const rows = [];
+  const skipped = [];
   for (const t of lines) {
     if (t.length === 2 && t.every(isNum)) rows.push([parseNumber(t[0]), parseNumber(t[1])]);
+    else if (rows.length > 0 || t.some(isNum)) skipped.push(t.lineNo);
   }
-  return rows;
+  return { rows, skipped };
 }

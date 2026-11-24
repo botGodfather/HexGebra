@@ -81,3 +81,73 @@ test('percent change', () => {
   assert.equal(percentChangeSentence({ from: 200, to: 200, diff: 0, percent: 0, d: 2 }).main,
     'Endringen fra 200 til 200 er 0. Verdien er uendret.');
 });
+
+// C1: a growth factor is never rounded to the decimals setting.
+test('growth factor is printed exactly (p = 2,5)', () => {
+  assert.equal(growthFactorSentence({ p: 2.5, dir: 'opp', factor: 1.025, d: 2 }).main,
+    'En økning på 2,5 % gir vekstfaktoren 1 + 2,5/100 = 1,025.');
+  assert.equal(growthFactorSentence({ p: 2.5, dir: 'ned', factor: 0.975, d: 0 }).main,
+    'En nedgang på 2,5 % gir vekstfaktoren 1 - 2,5/100 = 0,975.');
+});
+test('valueAfter with factor 1,025 keeps the factor and rounds only the result', () => {
+  assert.equal(valueAfterSentence({ start: 300, factor: 1.025, n: 5, result: 300 * 1.025 ** 5, d: 2 }).main,
+    'Etter 5 perioder er verdien 300 · 1,025^5 = 339,42.');
+  assert.equal(valueAfterSentence({ start: 1250.5, factor: 0.875, n: 2.5, result: 1250.5 * 0.875 ** 2.5, d: 0 }).main,
+    'Etter 2,5 perioder er verdien 1250,5 · 0,875^2,5 = 896.');
+});
+
+// I7: user-entered values are echoed at full precision, only results are rounded.
+test('inputs are echoed exactly', () => {
+  assert.equal(valueAtSentence({ name: 'f', x: 2.5, y: 7.25, d: 0 }).main, 'f(2,5) = 7.');
+  assert.equal(graphSentence({ name: 'f', a: 0.5, b: 2.25, d: 0 }).main,
+    'Jeg har tegnet grafen til f i GeoGebra for x-verdier fra 0,5 til 2,25.');
+  assert.equal(solveForSentence({ name: 'f', k: 80.5, xs: [6.34], d: 0 }).main,
+    'Grafen til f og linjen y = 80,5 skjærer hverandre når x = 6.');
+  assert.equal(solveForSentence({ name: 'f', k: 80.5, xs: [], a: 0.5, b: 24.25, d: 0 }).main,
+    'Grafen til f og linjen y = 80,5 skjærer ikke hverandre for x fra 0,5 til 24,25.');
+  assert.equal(intersectionSentence({ f: 'f', g: 'g', points: [], a: 0.5, b: 2.5, d: 0 }).main,
+    'Ingen skjæringspunkt mellom f og g for x fra 0,5 til 2,5.');
+  assert.equal(extremumSentence({ name: 'f', result: { ...none, maxAtEnd: { x: 2.5, y: 9.4, end: 'slutt' } }, d: 0 }).main,
+    'Den største verdien i intervallet er f(2,5) = 9, ved slutten av intervallet.');
+  assert.equal(extremumSentence({ name: 'f', result: none, a: 0.5, b: 2.5, d: 0 }).main,
+    'Fant ingen topp- eller bunnpunkt for x fra 0,5 til 2,5.');
+  assert.equal(percentChangeSentence({ from: 200.5, to: 250.25, diff: 49.75, percent: 24.81, d: 0 }).main,
+    'Endringen fra 200,5 til 250,25 er 50. Det er en økning på 25 %.');
+  assert.equal(growthFactorSentence({ p: 2.75, dir: 'opp', factor: 1.0275, d: 1 }).main,
+    'En økning på 2,75 % gir vekstfaktoren 1 + 2,75/100 = 1,0275.');
+});
+
+// I12: context fields.
+test('graph context sentence', () => {
+  const base = 'Jeg har tegnet grafen til f i GeoGebra for x-verdier fra 0 til 24.';
+  assert.equal(graphSentence({ name: 'f', a: 0, b: 24, d: 2, X, Y: 'temperaturen' }).main,
+    `${base} Her er x ${X} og f(x) temperaturen.`);
+  assert.equal(graphSentence({ name: 'f', a: 0, b: 24, d: 2, X }).main, `${base} Her er x ${X}.`);
+  assert.equal(graphSentence({ name: 'f', a: 0, b: 24, d: 2, Y: 'temperaturen' }).main, `${base} Her er f(x) temperaturen.`);
+});
+test('solveFor context only for exactly one solution', () => {
+  assert.equal(solveForSentence({ name: 'f', k: 80, xs: [6.3], d: 1, X, Y: 'temperaturen' }).main,
+    `Grafen til f og linjen y = 80 skjærer hverandre når x = 6,3. Det betyr at temperaturen er 80 når ${X} er 6,3.`);
+  assert.equal(solveForSentence({ name: 'f', k: 80, xs: [6.3, 17.7], d: 1, X, Y: 'temperaturen' }).main,
+    'Grafen til f og linjen y = 80 skjærer hverandre når x = 6,3 og x = 17,7.');
+  assert.equal(solveForSentence({ name: 'f', k: 80, xs: [6.3], d: 1, X }).main,
+    'Grafen til f og linjen y = 80 skjærer hverandre når x = 6,3.');
+});
+test('regression context sentence', () => {
+  const open = 'Jeg har lagt inn tallene i regnearket i GeoGebra og brukt regresjonsanalyse. Den lineære modellen er f(x) = 2x + 3.';
+  assert.equal(regressionSentence({ expr: 'f(x) = 2x + 3', name: 'f', model: 'lineær', X: 'antall år etter 2020', Y: 'antall innbyggere' }).main,
+    `${open} Her er x antall år etter 2020 og f(x) antall innbyggere.`);
+  assert.equal(regressionSentence({ expr: 'f(x) = 2x + 3', name: 'f', model: 'lineær', Y: 'antall innbyggere' }).main,
+    `${open} Her er f(x) antall innbyggere.`);
+  assert.equal(regressionSentence({ expr: 'f(x) = 2x + 3', name: 'f', model: 'lineær' }).main, open);
+});
+test('growth sentences with context', () => {
+  assert.equal(valueAfterSentence({ start: 300, factor: 1.04, n: 5, result: 364.996, d: 2, X: 'antall år', Y: 'verdien på kontoen' }).main,
+    'Når antall år er 5, er verdien på kontoen 300 · 1,04^5 = 365.');
+  assert.equal(valueAfterSentence({ start: 300, factor: 1.04, n: 5, result: 364.996, d: 2, Y: 'verdien på kontoen' }).main,
+    'Etter 5 perioder er verdien på kontoen 300 · 1,04^5 = 365.');
+  assert.equal(valueAfterSentence({ start: 300, factor: 1.04, n: 5, result: 364.996, d: 2, X: 'antall år' }).main,
+    'Når antall år er 5, er verdien 300 · 1,04^5 = 365.');
+  assert.equal(percentChangeSentence({ from: 200, to: 250, diff: 50, percent: 25, d: 2, Y: 'antall elever' }).main,
+    'Endringen i antall elever fra 200 til 250 er 50. Det er en økning på 25 %.');
+});

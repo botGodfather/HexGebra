@@ -36,6 +36,11 @@ export function viewBox(a, b, ys) {
   return { xmin: a - px, xmax: b + px, ymin: ymin - py, ymax: ymax + py };
 }
 
+// start · factor^x for the growth graph. Both are parenthesised, so a negative start stays one term.
+export function growthFunction(start, factor) {
+  return `(${start})*(${factor})^x`;
+}
+
 export function regressionCells(rows) {
   const cells = [];
   rows.forEach(([x, y], i) => {
@@ -52,7 +57,9 @@ export function regressionList(label, n) {
 
 export function fit(name, list, model) {
   const body = {
-    'lineær': `FitLine(${list})`,
+    // FitLine alone gives a line object ("f: y = 2x + 3"), which other forms cannot use as f(x).
+    // Polynomial() of it is the same least-squares line, kept as a function.
+    'lineær': `Polynomial(FitLine(${list}))`,
     eksponentiell: `FitGrowth(${list})`,
     andregrad: `FitPoly(${list}, 2)`,
     potens: `FitPow(${list})`,

@@ -7,6 +7,10 @@ import {
   formatExpression,
   nextFunctionName,
   parsePastedTable,
+  parsePastedTableDetailed,
+  formatExact,
+  displayExpression,
+  stripFunctionPrefix,
 } from '../src/lib/format.js';
 
 test('formatNumber', () => {
@@ -74,4 +78,62 @@ test('parsePastedTable: header rows are skipped, junk gives no rows', () => {
   assert.deepEqual(parsePastedTable('År\tAntall\n0\t3\n1\t5'), [[0, 3], [1, 5]]);
   assert.deepEqual(parsePastedTable(''), []);
   assert.deepEqual(parsePastedTable('hei'), []);
+});
+
+test('formatExact keeps every entered digit', () => {
+  assert.equal(formatExact(1.025), '1,025');
+  assert.equal(formatExact(2.5), '2,5');
+  assert.equal(formatExact(-0.125), '-0,125');
+  assert.equal(formatExact(1 + 2.5 / 100), '1,025');
+  assert.equal(formatExact(300), '300');
+});
+
+test('displayExpression', () => {
+  // linear: line form and function form
+  assert.equal(displayExpression('f: y = 2x + 3', 2), 'f(x) = 2x + 3');
+  assert.equal(displayExpression('f(x) = 2.5312x + 3.1', 2), 'f(x) = 2,53x + 3,1');
+  // negative coefficients
+  assert.equal(displayExpression('n(x) = -1.8x + 5', 2), 'n(x) = -1,8x + 5');
+  assert.equal(displayExpression('q(x) = -0.4999x² + 12.004x - 3.333', 2), 'q(x) = -0,5x² + 12x - 3,33');
+  // a leading 0x² term is stripped, as are a middle 0x term and a trailing 0
+  assert.equal(displayExpression('u(x) = 0x² + 2x + 1', 2), 'u(x) = 2x + 1');
+  assert.equal(displayExpression('u(x) = 0.0000099x² + 2x + 1', 2), 'u(x) = 2x + 1');
+  assert.equal(displayExpression('u(x) = -0.0000099x² - 2x + 1', 2), 'u(x) = -2x + 1');
+  assert.equal(displayExpression('u(x) = 3x² + 0.0001x + 0.001', 2), 'u(x) = 3x²');
+  // growth base at d decimals when that already differs from 1
+  assert.equal(displayExpression('f(x) = 300.0012 * 1.0412^x', 2), 'f(x) = 300 · 1,04^x');
+  assert.equal(displayExpression('f(x) = 300 * 0.85^x', 2), 'f(x) = 300 · 0,85^x');
+  assert.equal(displayExpression('u3(x) = 0.5^x', 2), 'u3(x) = 0,5^x');
+  // b close to 1: never "1^x"
+  assert.equal(displayExpression('e(x) = 300.00237339929157 * 1.003984101613198^x', 2), 'e(x) = 300 · 1,004^x');
+  assert.equal(displayExpression('e(x) = 300 * 0.9996123^x', 2), 'e(x) = 300 · 0,9996^x');
+  assert.equal(displayExpression('e(x) = 300 * 1.04^x', 0), 'e(x) = 300 · 1,04^x');
+  // a coefficient that rounds to 1 is not written (full-precision values like 0.9999999999x²)
+  assert.equal(displayExpression('q(x) = 0.99999999999x² + 2.0000000001x + 1', 2), 'q(x) = x² + 2x + 1');
+  assert.equal(displayExpression('q(x) = -1.0000000002x² + 21x + 0.1', 2), 'q(x) = -x² + 21x + 0,1');
+  assert.equal(displayExpression('f(x) = 0.1x + 1', 2), 'f(x) = 0,1x + 1');
+  // power model
+  assert.equal(displayExpression('p(x) = 2.0000151172x^1.4999893635', 2), 'p(x) = 2x^1,5');
+});
+
+test('stripFunctionPrefix', () => {
+  assert.equal(stripFunctionPrefix('f(x) = 2x + 1'), '2x + 1');
+  assert.equal(stripFunctionPrefix('g(x)=x^2'), 'x^2');
+  assert.equal(stripFunctionPrefix('y = 100'), '100');
+  assert.equal(stripFunctionPrefix('Y=3x'), '3x');
+  assert.equal(stripFunctionPrefix('2x + 1'), '2x + 1');
+  assert.equal(stripFunctionPrefix('f'), 'f');
+  assert.equal(stripFunctionPrefix('If(x<2, 3x)'), 'If(x<2, 3x)');
+});
+
+test('nextFunctionName skips names of any object type (lines too)', () => {
+  // FitLine and hand-drawn lines are named f, g, ... like functions.
+  assert.equal(nextFunctionName(['A1', 'B1', 'liste1', 'f']), 'g');
+});
+
+test('parsePastedTableDetailed reports skipped lines in row mode', () => {
+  assert.deepEqual(parsePastedTableDetailed('År\tAntall\n0\t3\n1 5 7\n2\t7\nhei'),
+    { rows: [[0, 3], [2, 7]], skipped: [3, 5] });
+  assert.deepEqual(parsePastedTableDetailed('0\t1\t2\n3\t5\t7'), { rows: [[0, 3], [1, 5], [2, 7]], skipped: [] });
+  assert.deepEqual(parsePastedTableDetailed('0;3\n\n1;5'), { rows: [[0, 3], [1, 5]], skipped: [] });
 });

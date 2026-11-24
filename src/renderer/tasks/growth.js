@@ -2,11 +2,11 @@
 import * as ggb from '../ggb.js';
 import * as runTracker from '../runTracker.js';
 import { registerTask } from '../tasks.js';
-import { numberField, sentenceBox, errorLine, safeRun } from '../ui.js';
+import { numberField, contextFields, sentenceBox, errorLine, safeRun } from '../ui.js';
 import { getDecimals } from '../settings.js';
 import { factorFromPercent, valueAfter, percentChange } from '../../lib/growth.js';
-import { formatNumber } from '../../lib/format.js';
-import { viewBox } from '../../lib/commands.js';
+import { formatExact } from '../../lib/format.js';
+import { viewBox, growthFunction } from '../../lib/commands.js';
 import { growthFactorSentence, valueAfterSentence, percentChangeSentence } from '../../lib/sentences.js';
 import { resolveFunction } from './graph.js';
 
@@ -40,6 +40,9 @@ function exprSource(expr) {
 }
 
 export function createGrowthForm(container, formId = 'vekst') {
+  // Context for sections 2 and 3 ("x er" = what the periods count, "y er" = what the value is).
+  const ctx = contextFields(formId);
+
   // (1) percent -> factor
   const s1 = section('factor', '1. Prosent til vekstfaktor');
   const pField = numberField(`${formId}-p`, 'Prosent');
@@ -89,7 +92,7 @@ export function createGrowthForm(container, formId = 'vekst') {
   const out3 = sentenceBox();
   s3.append(fromField.el, toField.el, btn3, err3.el, out3.el);
 
-  container.append(s1, s2, s3);
+  container.append(ctx.el, s1, s2, s3);
 
   const form = { runFactor, runValue, runChange };
 
@@ -99,7 +102,7 @@ export function createGrowthForm(container, formId = 'vekst') {
     if (!Number.isFinite(p)) { err1.show('Skriv inn prosenten som et tall.'); return false; }
     const factor = factorFromPercent(p, dir.value);
     out1.show(growthFactorSentence({ p, dir: dir.value, factor, d: getDecimals() }));
-    factorField.el.querySelector('input').value = formatNumber(factor, 6);
+    factorField.el.querySelector('input').value = formatExact(factor);
     return true;
   }
 
@@ -112,12 +115,16 @@ export function createGrowthForm(container, formId = 'vekst') {
       err2.show('Skriv inn startverdi, vekstfaktor og antall perioder som tall.');
       return false;
     }
+    if (factor <= 0) { err2.show('Vekstfaktoren må være større enn 0.'); return false; }
+    const result = valueAfter(start, factor, n);
+    if (!Number.isFinite(result)) { err2.show('Svaret ble for stort til å regne ut. Sjekk tallene.'); return false; }
+    const { X, Y } = ctx.read();
     if (draw.checked) {
       if (n <= 0) { err2.show('Antall perioder må være større enn 0 for å tegne grafen.'); return false; }
       const ok = await safeRun(err2, () => {
         runTracker.begin(formId);
         const failures = ggb.cmdFailureCount();
-        const name = resolveFunction(formId, exprSource(`${start}*${factor}^x`), 0, n);
+        const name = resolveFunction(formId, exprSource(growthFunction(start, factor)), 0, n);
         if (ggb.cmdFailureCount() !== failures) return false;
         const ys = [];
         for (let i = 0; i <= SAMPLES; i++) ys.push(ggb.value(`${name}(${(n * i) / SAMPLES})`));
@@ -127,7 +134,7 @@ export function createGrowthForm(container, formId = 'vekst') {
       });
       if (!ok) return false;
     }
-    out2.show(valueAfterSentence({ start, factor, n, result: valueAfter(start, factor, n), d: getDecimals() }));
+    out2.show(valueAfterSentence({ start, factor, n, result, d: getDecimals(), X, Y }));
     return true;
   }
 
@@ -138,7 +145,8 @@ export function createGrowthForm(container, formId = 'vekst') {
     if (!Number.isFinite(from) || !Number.isFinite(to)) { err3.show('Skriv inn begge verdiene som tall.'); return false; }
     if (from === 0) { err3.show('Startverdien kan ikke være 0.'); return false; }
     const { diff, percent } = percentChange(from, to);
-    out3.show(percentChangeSentence({ from, to, diff, percent, d: getDecimals() }));
+    const { Y } = ctx.read();
+    out3.show(percentChangeSentence({ from, to, diff, percent, d: getDecimals(), Y }));
     return true;
   }
 

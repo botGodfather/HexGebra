@@ -58,4 +58,35 @@ registerCases('extremum', [
       } finally { t.done(); }
     },
   },
+  {
+    name: 'end point E is symbolic (a, f(a)) (T-b)',
+    async run() {
+      const t = await setup();
+      try {
+        t.set('f', '2x+1'); t.set('a', '0'); t.set('b', '5');
+        if (!(await t.form.run())) throw new Error('run failed');
+        const defs = ['E', 'E_1'].filter(ggb.exists).map((l) => ggb.getApplet().getDefinitionString(l));
+        if (defs.length !== 2 || !defs.every((s) => /f\((0|5)\)/.test(s))) throw new Error('definitions: ' + JSON.stringify(defs));
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'existing function narrower than the range: no NaN (I4)',
+    async run() {
+      const t = await setup();
+      try {
+        if (!ggb.cmd('k(x)=Function(x^2, 0, 10)')) throw new Error('could not define k');
+        t.set('f', 'k'); t.set('a', '0'); t.set('b', '20');
+        if (!(await t.form.run())) throw new Error('run failed: ' + t.host.querySelector('.error-line').textContent);
+        const all = texts(t.host).join(' ');
+        if (/NaN|null|undefined/.test(all)) throw new Error('sentence: ' + all);
+        for (const l of ggb.getApplet().getAllObjectNames('point')) {
+          const p = ggb.xy(l);
+          if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) throw new Error('undefined point ' + l);
+        }
+        const err = t.host.querySelector('.error-line');
+        if (err.hidden || !err.textContent.includes('ikke definert i hele intervallet')) throw new Error('note: ' + err.textContent);
+      } finally { t.done(); }
+    },
+  },
 ]);

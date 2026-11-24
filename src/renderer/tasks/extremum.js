@@ -4,9 +4,9 @@ import * as runTracker from '../runTracker.js';
 import { registerTask } from '../tasks.js';
 import { functionCombo, numberField, contextFields, sentenceBox, errorLine, safeRun } from '../ui.js';
 import { getDecimals } from '../settings.js';
-import { extremum, viewBox } from '../../lib/commands.js';
+import { extremum, viewBox, pointOnGraph } from '../../lib/commands.js';
 import { extremumSentence } from '../../lib/sentences.js';
-import { classifyExtremes } from '../../lib/extremes.js';
+import { classifyExtremes, turningKind } from '../../lib/extremes.js';
 import { resolveFunction } from './graph.js';
 
 const SAMPLES = 50;
@@ -26,7 +26,7 @@ export function createExtremumForm(container, formId = 'ekstrem') {
   const combo = functionCombo(`${formId}-fn`, 'Funksjon');
   const aField = numberField(`${formId}-a`, 'x fra', 0);
   const bField = numberField(`${formId}-b`, 'til', 10);
-  const ctx = contextFields();
+  const ctx = contextFields(formId);
   tag(combo, 'f'); tag(aField, 'a'); tag(bField, 'b');
 
   const btn = document.createElement('button');
@@ -67,23 +67,31 @@ export function createExtremumForm(container, formId = 'ekstrem') {
         const right = ggb.value(`${name}(${p.x + H})`);
         // A neighbour outside [a, b] is undefined: not an interior turning point, the endpoint logic covers it.
         if (!Number.isFinite(left) || !Number.isFinite(right)) { ggb.del(l); continue; }
+        // Flat or inflection points are neither: drop them rather than guess.
+        const kind = turningKind(left, p.y, right);
+        if (!kind) { ggb.del(l); continue; }
         created.push(l);
-        turning.push({ x: p.x, y: p.y, kind: left < p.y && right < p.y ? 'max' : 'min' });
+        turning.push({ x: p.x, y: p.y, kind });
       }
       turning.sort((p, q) => p.x - q.x);
+      // f(a) or f(b) is undefined when an existing function is narrower than [a, b]: classifyExtremes then reports no end.
       const fa = ggb.value(`${name}(${a})`);
       const fb = ggb.value(`${name}(${b})`);
       const result = classifyExtremes({ turning, a, fa, b, fb });
       for (const e of [result.maxAtEnd, result.minAtEnd]) {
         if (!e) continue;
         const label = freeLabel('E');
-        ggb.cmd(`${label}=(${e.x}, ${e.y})`);
+        ggb.cmd(pointOnGraph(label, name, e.x)); // symbolic (a, f(a)), so it follows f
         created.push(label);
       }
       runTracker.record(formId, created);
-      out = { result, sentence: extremumSentence({ name, result, a, b, d, X, Y }) };
+      const note = Number.isFinite(fa) && Number.isFinite(fb)
+        ? null
+        : 'Funksjonen er ikke definert i hele intervallet, så endepunktene er ikke tatt med.';
+      out = { result, note, sentence: extremumSentence({ name, result, a, b, d, X, Y }) };
     });
     if (!ok) return false;
+    if (out.note) err.show(out.note);
     form.lastResult = out.result;
     sentences.show(out.sentence);
     return true;
