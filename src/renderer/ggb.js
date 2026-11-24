@@ -139,10 +139,12 @@ export function cmdFailureCount() { return cmdFailures; }
 // command HexGebra sends and GeoGebra refuses leaves no modal box over the graph (HexGebra shows its
 // own message instead). The setting is app-wide, so it is switched on again at once: the student's
 // own typing in GeoGebra's input bar still gets GeoGebra's normal feedback.
+// Re-entrant: only the outermost call switches GeoGebra's error boxes back on.
+let quietDepth = 0;
 export function quiet(fn) {
   const a = getApplet();
-  a.setErrorDialogsActive(false);
-  try { return fn(a); } finally { a.setErrorDialogsActive(true); }
+  if (quietDepth++ === 0) a.setErrorDialogsActive(false);
+  try { return fn(a); } finally { if (--quietDepth === 0) a.setErrorDialogsActive(true); }
 }
 
 // evalCommand without GeoGebra's error box and without counting a refusal (for trial commands).
