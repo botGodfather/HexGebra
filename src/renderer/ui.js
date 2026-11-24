@@ -2,7 +2,7 @@
 import * as ggb from './ggb.js';
 import { getDecimals } from './settings.js';
 import * as runTracker from './runTracker.js';
-import { parseNumber } from '../lib/format.js';
+import { parseNumber, stripFunctionPrefix } from '../lib/format.js';
 
 function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
@@ -30,12 +30,15 @@ export function functionCombo(id, label) {
   el.append(list);
   return {
     el,
+    // An existing function is picked by its name ("f", or "f(x)"). Anything else is a new expression;
+    // a typed "g(x) =" or "y =" in front of it is dropped.
     read() {
       const text = input.value.trim();
       let names = [];
       try { names = ggb.functionNames(); } catch { /* ignore */ }
-      if (names.includes(text)) return { kind: 'existing', name: text };
-      return { kind: 'new', expr: text };
+      const bare = text.replace(/^(\w+)\s*\(\s*x\s*\)$/, '$1');
+      if (names.includes(bare)) return { kind: 'existing', name: bare };
+      return { kind: 'new', expr: stripFunctionPrefix(text) };
     },
   };
 }
@@ -49,9 +52,11 @@ export function numberField(id, label, defaultValue) {
   };
 }
 
-export function contextFields() {
-  const x = h('input', { id: 'ctx-x', type: 'text', placeholder: 'f.eks. antall år etter 2020', autocomplete: 'off' });
-  const y = h('input', { id: 'ctx-y', type: 'text', placeholder: 'f.eks. antall innbyggere', autocomplete: 'off' });
+export function contextFields(idPrefix = 'ctx') {
+  const x = h('input', { id: `${idPrefix}-ctx-x`, type: 'text', placeholder: 'f.eks. antall år etter 2020', autocomplete: 'off' });
+  const y = h('input', { id: `${idPrefix}-ctx-y`, type: 'text', placeholder: 'f.eks. antall innbyggere', autocomplete: 'off' });
+  x.dataset.field = 'X';
+  y.dataset.field = 'Y';
   const el = h('div', { className: 'context' },
     h('div', { className: 'context-title', textContent: 'Hva betyr x og y? (valgfritt)' }),
     field('x er', x), field('y er', y));
@@ -102,6 +107,7 @@ export function errorLine() {
 }
 
 export const GGB_ERROR = 'GeoGebra forsto ikke uttrykket. Sjekk at det er skrevet riktig.';
+export const RESTORE_ERROR = 'GeoGebra forsto ikke uttrykket, og konstruksjonen kunne ikke hentes tilbake. GeoGebra er tømt.';
 
 // Runs fn (sync or async). A throw, a rejected promise, a GeoGebra cmd() that
 // returned false, or fn returning false counts as failure: the construction is
@@ -121,14 +127,23 @@ export async function safeRun(errLine, fn) {
     ok = false;
   }
   if (!ok) {
-    runTracker.restore(tracked);
+    let msg = GGB_ERROR;
     if (snapshot) {
       try {
         await ggb.setBase64(snapshot);
-        ggb.setRounding(getDecimals());
-      } catch (err) { console.error(err); }
+        runTracker.restore(tracked);
+      } catch (err) {
+        // Restore failed or timed out: last resort is an empty construction, so the app stays usable.
+        console.error(err);
+        msg = RESTORE_ERROR;
+        try { ggb.newConstruction(); } catch (e) { console.error(e); }
+        runTracker.reset();
+      }
+      try { ggb.setRounding(getDecimals()); } catch (err) { console.error(err); }
+    } else {
+      runTracker.restore(tracked);
     }
-    errLine.show(GGB_ERROR);
+    errLine.show(msg);
   }
   return ok;
 }

@@ -20,7 +20,7 @@ export function createIntersectionForm(container, formId = 'skjaering') {
   const gCombo = functionCombo(`${formId}-g`, 'Andre funksjon (g), eller et tall som 100');
   const aField = numberField(`${formId}-a`, 'x fra', 0);
   const bField = numberField(`${formId}-b`, 'til', 10);
-  const ctx = contextFields();
+  const ctx = contextFields(formId);
   tag(fCombo, 'f'); tag(gCombo, 'g'); tag(aField, 'a'); tag(bField, 'b');
 
   const btn = document.createElement('button');

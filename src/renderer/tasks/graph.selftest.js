@@ -111,4 +111,68 @@ registerCases('graph', [
       } finally { t.done(); }
     },
   },
+  {
+    name: 'x outside the range gives a Norwegian message, not NaN (I4)',
+    async run() {
+      const t = await setup('funksjon');
+      try {
+        t.set('fn', F); t.set('a', '0'); t.set('b', '10'); t.set('x', '12');
+        if (!(await t.form.run())) throw new Error('run failed');
+        const text = t.host.querySelector('.sentences').textContent;
+        if (/NaN|null|undefined/.test(text)) throw new Error('sentence: ' + text);
+        const err = t.host.querySelector('.error-line');
+        if (err.hidden || err.textContent !== 'Funksjonen er ikke definert for x = 12.') throw new Error('error line: ' + err.textContent);
+        if (ggb.exists('P')) throw new Error('undefined point P created');
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'solve for with no solution in range (I5)',
+    async run() {
+      const t = await setup('funksjon');
+      try {
+        t.set('fn', F); t.set('a', '0'); t.set('b', '24'); t.set('k', '200');
+        if (!(await t.form.run())) throw new Error('run failed');
+        const text = t.host.querySelector('.sentences').textContent;
+        if (/NaN|null|undefined/.test(text)) throw new Error('sentence: ' + text);
+        if (!text.includes('Grafen til f og linjen y = 200 skjærer ikke hverandre for x fra 0 til 24.')) throw new Error('sentence: ' + text);
+        if (JSON.stringify(t.form.lastXs) !== '[]') throw new Error('xs: ' + JSON.stringify(t.form.lastXs));
+        if (ggb.getApplet().getAllObjectNames('point').length !== 0) throw new Error('undefined intersection point kept');
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'typed f(x)= and y= prefixes are stripped (M3)',
+    async run() {
+      const t = await setup('funksjon');
+      try {
+        t.set('fn', 'g(x) = x^2'); t.set('a', '0'); t.set('b', '5');
+        if (!(await t.form.run())) throw new Error('run failed: ' + t.host.querySelector('.error-line').textContent);
+        if (ggb.value('f(3)') !== 9) throw new Error('f(3) = ' + ggb.value('f(3)'));
+        t.set('fn', 'y = 2x');
+        if (!(await t.form.run())) throw new Error('rerun failed');
+        if (ggb.value('f(3)') !== 6) throw new Error('f(3) = ' + ggb.value('f(3)'));
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'context sentences in graph form (I12)',
+    async run() {
+      const t = await setup('funksjon');
+      try {
+        t.set('fn', F); t.set('a', '0'); t.set('b', '24'); t.set('x', '5'); t.set('k', '80');
+        t.set('X', 'timer etter kl. 06'); t.set('Y', 'temperaturen');
+        if (!(await t.form.run())) throw new Error('run failed');
+        let text = t.host.querySelector('.sentences p').textContent;
+        for (const w of ['Her er x timer etter kl. 06 og f(x) temperaturen.', 'Når timer etter kl. 06 er 5, er temperaturen 67,5.']) {
+          if (!text.includes(w)) throw new Error(`missing "${w}" in: ${text}`);
+        }
+        if (text.includes('Det betyr at')) throw new Error('context for two solutions: ' + text);
+        t.set('fn', '2x+1'); t.set('x', ''); t.set('k', '11');
+        if (!(await t.form.run())) throw new Error('second run failed');
+        text = t.host.querySelector('.sentences p').textContent;
+        if (!text.includes('Det betyr at temperaturen er 11 når timer etter kl. 06 er 5.')) throw new Error('one-point context: ' + text);
+      } finally { t.done(); }
+    },
+  },
 ]);

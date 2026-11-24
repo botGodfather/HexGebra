@@ -4,7 +4,7 @@ import * as runTracker from '../runTracker.js';
 import { registerTask } from '../tasks.js';
 import { contextFields, sentenceBox, errorLine, safeRun } from '../ui.js';
 import { getDecimals } from '../settings.js';
-import { parseNumber, parsePastedTable, formatExpression, nextFunctionName } from '../../lib/format.js';
+import { parseNumber, parsePastedTableDetailed, displayExpression, nextFunctionName } from '../../lib/format.js';
 import { regressionCells, regressionList, fit, viewBox } from '../../lib/commands.js';
 import { regressionSentence } from '../../lib/sentences.js';
 
@@ -17,27 +17,14 @@ const MODELS = [
   ['potens', 'Potens'],
 ];
 
-// formId -> label of the list this form owns. Deliberately not in runTracker: runTracker.begin deletes
-// recorded labels, and deleting the list would cascade to the fitted function.
-const listLabels = new Map();
-
 function freeLabel(base) {
   if (!ggb.exists(base)) return base;
   for (let i = 1; ; i++) if (!ggb.exists(`${base}_${i}`)) return `${base}_${i}`;
 }
 
-function ownedList(formId) {
-  const l = listLabels.get(formId);
-  return l && ggb.exists(l) ? l : null;
-}
+export const OVERWRITE_QUESTION = 'Regnearket har allerede tall i kolonne A/B. Vil du erstatte dem?';
 
-// GeoGebra prints a fitted line as "f: y = 2x + 3" and the other models as "f(x) = ...". Show all as
-// "f(x) = ...", and drop terms that round to zero (e.g. "2x² + 0x + 1" -> "2x² + 1").
-function displayExpression(shown, name, d) {
-  let s = shown.trim().replace(/^(\w+):\s*y\s*=\s*/, '$1(x) = ');
-  s = formatExpression(s, d);
-  return s.replace(/ [+-] 0x(?![\d^²])/g, '').replace(/ [+-] 0$/, '');
-}
+const joinNo = (items) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} og ${items[items.length - 1]}`);
 
 // GeoGebra leaves the spreadsheet scrolled sideways after the perspective switch (columns A-C
 // off-screen), and its API has no scroll call. Reset the pane's scroll container so A1 is in view.
@@ -73,7 +60,7 @@ export function createRegressionForm(container, formId = 'regresjon') {
   const pasteBtn = el('button', { type: 'button', textContent: 'Fyll tabellen' });
   const pasteField = el('div', { className: 'field' }, el('label', { htmlFor: paste.id, textContent: 'Lim inn fra tabell' }), paste, pasteBtn);
 
-  const ctx = contextFields();
+  const ctx = contextFields(formId);
   const btn = el('button', { type: 'button', textContent: 'Lag modell' });
   const err = errorLine();
   const sentences = sentenceBox();
@@ -102,13 +89,16 @@ export function createRegressionForm(container, formId = 'regresjon') {
     return [...tbody.rows].map((tr) => [...tr.querySelectorAll('input')].map((i) => i.value.trim()));
   }
   function applyPaste() {
-    const rows = parsePastedTable(paste.value);
+    const { rows, skipped } = parsePastedTableDetailed(paste.value);
     if (rows.length === 0) {
       err.show('Fant ingen tallpar i teksten du limte inn.');
       return false;
     }
     err.clear();
     setRows(rows);
+    if (skipped.length) {
+      err.show(`Hoppet over linje ${joinNo(skipped.map(String))} fordi ${skipped.length === 1 ? 'den ikke er' : 'de ikke er'} et tallpar. Sjekk tabellen.`);
+    }
     return true;
   }
 
@@ -146,12 +136,27 @@ export function createRegressionForm(container, formId = 'regresjon') {
     }
     const rows = v.rows;
     const d = getDecimals();
-    let expr = null;
+    const { X, Y } = ctx.read();
+
+    // Cells A1..Bn this form did not make (typed by hand, or from an opened file) are only replaced
+    // after asking.
+    try {
+      runTracker.ensureSession();
+      const mine = new Set(runTracker.labelsOf(formId));
+      const targets = regressionCells(rows).map((c) => c.split('=')[0]);
+      if (targets.some((c) => ggb.exists(c) && !mine.has(c)) && !confirm(OVERWRITE_QUESTION)) return false;
+    } catch (e) {
+      console.error(e);
+      err.show('GeoGebra er ikke klar.');
+      return false;
+    }
+
+    let out = null;
     const ok = await safeRun(err, () => {
       ggb.setPerspective('AGS');
       // The old list depends on the old cells and the fitted function depends on the list. Emptying the
       // list first lets runTracker.begin delete the cells without cascading to the list or the function.
-      let list = ownedList(formId);
+      let list = runTracker.ownedList(formId);
       if (list) ggb.cmd(`${list}={}`);
       runTracker.begin(formId);
       const failures = ggb.cmdFailureCount();
@@ -162,17 +167,20 @@ export function createRegressionForm(container, formId = 'regresjon') {
 
       if (!list) list = freeLabel(LIST_BASE);
       ggb.cmd(regressionList(list, rows.length));
-      listLabels.set(formId, list);
+      runTracker.setOwnedList(formId, list); // restored with the tracker if the run fails
 
+      // A new name is chosen against all objects (lines are named f, g, ... too).
       let name = runTracker.ownedFunction(formId);
-      if (!name || !ggb.exists(name)) name = nextFunctionName(ggb.functionNames());
+      if (!name) name = nextFunctionName(ggb.allNames());
       ggb.cmd(fit(name, list, m));
       if (ggb.cmdFailureCount() !== failures) return false;
       runTracker.setOwnedFunction(formId, name);
 
-      const shown = ggb.valueString(name);
-      if (/\?|NaN|undefined/.test(shown)) return false;
-      expr = displayExpression(shown, name, d);
+      // Read at full precision: displayExpression does the only rounding (and keeps a growth base
+      // close to 1 from showing as 1).
+      const shown = ggb.valueStringExact(name, d);
+      if (!shown || /\?|NaN|undefined/.test(shown)) return false;
+      out = { expr: displayExpression(shown, d), name };
 
       const xs = rows.map((r) => r[0]);
       const box = viewBox(Math.min(...xs), Math.max(...xs), rows.map((r) => r[1]));
@@ -182,7 +190,7 @@ export function createRegressionForm(container, formId = 'regresjon') {
     // The pane lays out and scrolls asynchronously after the perspective switch, so reset it afterwards.
     await new Promise((r) => setTimeout(r, 300));
     scrollSpreadsheetToA1();
-    sentences.show(regressionSentence({ expr, model: m }));
+    sentences.show(regressionSentence({ expr: out.expr, name: out.name, model: m, X, Y }));
     return true;
   }
 

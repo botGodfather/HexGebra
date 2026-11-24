@@ -3,6 +3,7 @@ import { registerCases } from '../selftest.js';
 import * as ggb from '../ggb.js';
 import * as runTracker from '../runTracker.js';
 import { createRegressionForm } from './regression.js';
+import { createGraphForm } from './graph.js';
 
 async function setup(formId = 'regresjon') {
   await ggb.whenReady();
@@ -13,6 +14,26 @@ async function setup(formId = 'regresjon') {
   document.body.append(host);
   const form = createRegressionForm(host, formId);
   return { host, form, done: () => host.remove() };
+}
+
+const sentence = (host) => host.querySelector('.sentences p')?.textContent || '';
+const errorText = (host) => host.querySelector('.error-line').textContent;
+
+function mountGraph() {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const form = createGraphForm(host, 'funksjon');
+  const set = (key, v) => { host.querySelector(`[data-field="${key}"]`).value = v; };
+  return { host, form, set, done: () => host.remove() };
+}
+
+// Replaces window.confirm for one block; answer 'never' means the form must not ask.
+async function withConfirm(answer, fn) {
+  const orig = window.confirm;
+  const asked = [];
+  window.confirm = (q) => { asked.push(q); if (answer === 'never') throw new Error('confirm was called: ' + q); return answer; };
+  try { await fn(); } finally { window.confirm = orig; }
+  return asked;
 }
 
 function near(actual, expected, tol, what) {
@@ -104,6 +125,147 @@ registerCases('regression', [
         const panes = document.querySelectorAll('.spreadsheetScrollOverlay');
         if (panes.length === 0) throw new Error('spreadsheet pane not found');
         for (const p of panes) if (p.scrollLeft !== 0 || p.scrollTop !== 0) throw new Error(`spreadsheet scrolled to ${p.scrollLeft},${p.scrollTop}`);
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'linear model is a function other forms can use (C2, T-a)',
+    async run() {
+      const t = await setup();
+      const g = mountGraph();
+      try {
+        t.form.setRows([[0, 3], [1, 5], [2, 7], [3, 9]]);
+        t.form.setModel('lineær');
+        if (!(await t.form.run())) throw new Error('regression failed');
+        if (ggb.getApplet().getObjectType('f') !== 'function') throw new Error('model f is a ' + ggb.getApplet().getObjectType('f'));
+        if (!ggb.functionNames().includes('f')) throw new Error('model missing from the function picker');
+        const def = ggb.getApplet().getDefinitionString('f');
+        // A new expression in another form gets a fresh name and leaves the model alone.
+        g.set('fn', 'x^2'); g.set('a', '0'); g.set('b', '5');
+        if (!(await g.form.run())) throw new Error('graph form failed: ' + errorText(g.host));
+        if (ggb.value('g(3)') !== 9) throw new Error('new function is not g');
+        near(ggb.value('f(10)'), 23, 1e-6, 'model f(10)');
+        if (ggb.getApplet().getDefinitionString('f') !== def) throw new Error('model redefined');
+        // Picking the model by name uses it as is: not redefined, not taken over.
+        g.set('fn', 'f'); g.set('x', '10');
+        if (!(await g.form.run())) throw new Error('graph form with existing f failed: ' + errorText(g.host));
+        if (!sentence(g.host).includes('f(10) = 23')) throw new Error('sentence: ' + sentence(g.host));
+        if (ggb.getApplet().getDefinitionString('f') !== def) throw new Error('model redefined by picking it');
+        if (runTracker.ownedFunction('funksjon') !== 'g') throw new Error('graph form owns ' + runTracker.ownedFunction('funksjon'));
+        // Rerunning the regression still redefines its own model in place.
+        t.form.setRows([[0, 1], [1, 2], [2, 3]]);
+        if (!(await t.form.run())) throw new Error('regression rerun failed');
+        near(ggb.value('f(10)'), 11, 1e-6, 'rerun f(10)');
+        if (ggb.value('g(3)') !== 9) throw new Error('g changed');
+      } finally { g.done(); t.done(); }
+    },
+  },
+  {
+    name: 'hand-drawn line named f is not overwritten (C2)',
+    async run() {
+      const t = await setup();
+      const g = mountGraph();
+      try {
+        if (!ggb.cmd('f: y = 2x + 1')) throw new Error('could not draw line');
+        g.set('fn', 'x^2'); g.set('a', '0'); g.set('b', '5');
+        if (!(await g.form.run())) throw new Error('graph form failed: ' + errorText(g.host));
+        if (ggb.getApplet().getObjectType('f') !== 'line') throw new Error('line f was replaced');
+        if (ggb.value('g(3)') !== 9) throw new Error('new function is not g');
+        t.form.setRows([[0, 3], [1, 5], [2, 7]]);
+        if (!(await t.form.run())) throw new Error('regression failed: ' + errorText(t.host));
+        if (ggb.getApplet().getObjectType('f') !== 'line') throw new Error('line f was replaced by the model');
+        if (!sentence(t.host).includes('h(x) = 2x + 3')) throw new Error('sentence: ' + sentence(t.host));
+      } finally { g.done(); t.done(); }
+    },
+  },
+  {
+    name: 'quadratic and power sentences (T-e)',
+    async run() {
+      const t = await setup();
+      try {
+        t.form.setRows([[0, 1], [1, 4], [2, 9], [3, 16]]);
+        t.form.setModel('andregrad');
+        if (!(await t.form.run())) throw new Error('quadratic failed: ' + errorText(t.host));
+        if (!sentence(t.host).includes('Andregradsmodellen er f(x) = x² + 2x + 1.')) throw new Error('sentence: ' + sentence(t.host));
+        t.form.setRows([[1, 2], [2, 5.657], [3, 10.392], [4, 16]]);
+        t.form.setModel('potens');
+        if (!(await t.form.run())) throw new Error('power failed: ' + errorText(t.host));
+        if (!sentence(t.host).includes('Potensmodellen er f(x) = 2x^1,5.')) throw new Error('sentence: ' + sentence(t.host));
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'quadratic with a zero x² term drops it',
+    async run() {
+      const t = await setup();
+      try {
+        t.form.setRows([[0, 1], [1, 3], [2, 5], [3, 7.0001]]);
+        t.form.setModel('andregrad');
+        if (!(await t.form.run())) throw new Error('run failed: ' + errorText(t.host));
+        if (!sentence(t.host).includes('Andregradsmodellen er f(x) = 2x + 1.')) throw new Error('sentence: ' + sentence(t.host));
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'growth factor close to 1 is not shown as 1 (T-d)',
+    async run() {
+      const t = await setup();
+      try {
+        t.form.setRows([[0, 300], [1, 301.2], [2, 302.4], [3, 303.6]]);
+        t.form.setModel('eksponentiell');
+        if (!(await t.form.run())) throw new Error('run failed: ' + errorText(t.host));
+        if (!sentence(t.host).includes('Den eksponentielle modellen er f(x) = 300 · 1,004^x.')) throw new Error('sentence: ' + sentence(t.host));
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'context sentence (I12)',
+    async run() {
+      const t = await setup();
+      try {
+        t.form.setRows([[0, 3], [1, 5], [2, 7]]);
+        t.host.querySelector('[data-field="X"]').value = 'antall år etter 2020';
+        t.host.querySelector('[data-field="Y"]').value = 'antall innbyggere';
+        if (!(await t.form.run())) throw new Error('run failed');
+        if (!sentence(t.host).endsWith('Den lineære modellen er f(x) = 2x + 3. Her er x antall år etter 2020 og f(x) antall innbyggere.')) {
+          throw new Error('sentence: ' + sentence(t.host));
+        }
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'cells the form did not make are replaced only after asking (I13)',
+    async run() {
+      const t = await setup();
+      try {
+        if (!ggb.cmd('A1=42')) throw new Error('could not type A1');
+        t.form.setRows([[0, 3], [1, 5], [2, 7]]);
+        let asked = await withConfirm(false, async () => {
+          if (await t.form.run()) throw new Error('ran although the student said no');
+        });
+        if (asked.length !== 1) throw new Error('asked ' + asked.length + ' times');
+        if (ggb.value('A1') !== 42 || ggb.exists('B1') || ggb.exists('liste1')) throw new Error('construction changed after cancel');
+        asked = await withConfirm(true, async () => {
+          if (!(await t.form.run())) throw new Error('run failed after yes: ' + errorText(t.host));
+        });
+        if (asked.length !== 1 || ggb.value('A1') !== 0) throw new Error('A1 not replaced');
+        // Its own cells are replaced without asking.
+        await withConfirm('never', async () => {
+          if (!(await t.form.run())) throw new Error('rerun failed: ' + errorText(t.host));
+        });
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'pasted lines that are not number pairs are reported (M4)',
+    async run() {
+      const t = await setup();
+      try {
+        t.host.querySelector('[data-field="paste"]').value = ['År\tAntall', '0\t3', '1 5 9', '2\t7'].join('\n');
+        if (!t.form.applyPaste()) throw new Error('paste failed');
+        if (t.form.getRows().length !== 2) throw new Error('rows: ' + JSON.stringify(t.form.getRows()));
+        const msg = errorText(t.host);
+        if (msg !== 'Hoppet over linje 3 fordi den ikke er et tallpar. Sjekk tabellen.') throw new Error('message: ' + msg);
       } finally { t.done(); }
     },
   },
