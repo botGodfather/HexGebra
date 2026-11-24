@@ -184,9 +184,13 @@ export function functionNameField(id, label = 'Navn på funksjonen', key = 'name
 // and the regression share one "Navn på funksjonen" field, so this conflict has to be explained.
 const OWNER_TEXT = {
   funksjon: 'funksjonen i del 1',
-  regresjon: 'modellen fra regresjonen (spørsmål 8)',
-  'skjaering-g': 'g i spørsmål 7',
-  vekst: 'grafen i spørsmål 9',
+  losning: 'g i spørsmål 3',
+  ulikhet: 'g i spørsmål 4',
+  'skjaering-g': 'g i spørsmål 8',
+  topunkt: 'funksjonen fra to punkter (spørsmål 9)',
+  'topunkt-2': 'funksjonen fra to punkter (spørsmål 9)',
+  regresjon: 'modellen fra regresjonen (spørsmål 10)',
+  vekst: 'grafen i spørsmål 13',
 };
 
 // Checks a name typed for formId's new function before anything is changed. Returns null if it can
@@ -256,7 +260,7 @@ export async function safeRun(errLine, fn) {
   const before = ggb.cmdFailureCount();
   let ok = true;
   try {
-    // GeoGebra's regression window (question 8, "Vis regresjonsvinduet") covers the graphics view.
+    // GeoGebra's regression window (question 10, "Vis regresjonsvinduet") covers the graphics view.
     // A run draws there, so the window is closed (the spreadsheet stays). safeRun is only called once
     // the run's input has been checked, so a refused input leaves the window open.
     if (ggb.dataAnalysisState().open) ggb.setPerspective('AGS');

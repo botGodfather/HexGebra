@@ -53,6 +53,20 @@ export function record(formId, list) {
   labels.set(formId, (labels.get(formId) || []).concat(list));
 }
 
+// Records list as formId's own and takes them away from every other form (spreadsheet cells that
+// one question overwrites belong to it from then on, so another question's rerun does not delete them).
+export function claim(formId, list) {
+  const taken = new Set(list);
+  for (const [k, v] of labels) if (k !== formId) labels.set(k, v.filter((l) => !taken.has(l)));
+  record(formId, list);
+}
+
+// Forgets list for every form (the objects were deleted by another form).
+export function release(list) {
+  const gone = new Set(list);
+  for (const [k, v] of labels) labels.set(k, v.filter((l) => !gone.has(l)));
+}
+
 export function labelsOf(formId) { return (labels.get(formId) || []).slice(); }
 
 // The form's function, if it still exists and is still a function (else null).
@@ -72,6 +86,8 @@ export function ownedList(formId) {
   return l && ggb.exists(l) ? l : null;
 }
 export function setOwnedList(formId, label) { lists.set(formId, label); }
+// Every form's list that still exists.
+export function ownedLists() { return [...lists.values()].filter((l) => ggb.exists(l)); }
 
 export function axisLabelsOf(formId) { return { x: '', y: '', ...(axes.get(formId) || {}) }; }
 export function setAxisLabelsOf(formId, labels) { axes.set(formId, { x: labels.x || '', y: labels.y || '' }); }

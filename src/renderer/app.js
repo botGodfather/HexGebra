@@ -7,15 +7,23 @@ import { startAutosave, writeEmpty, flushOnClose } from './autosave.js';
 import { createPanel } from './panel.js';
 import { askUser } from './dialog.js';
 import './dialog.selftest.js';
-// Questions 1-10 (each registers itself).
+// Questions 1-14 (each registers itself with its number).
 import './tasks/graph.js';
+import './tasks/inequality.js';
 import './tasks/extremum.js';
 import './tasks/rate.js';
 import './tasks/intersection.js';
+import './tasks/twoPoints.js';
 import './tasks/regression.js';
+import './tasks/modelCheck.js';
+import './tasks/overview.js';
 import './tasks/growth.js';
 import './tasks/equations.js';
 import './tasks/graph.selftest.js';
+import './tasks/inequality.selftest.js';
+import './tasks/twoPoints.selftest.js';
+import './tasks/modelCheck.selftest.js';
+import './tasks/overview.selftest.js';
 import './tasks/extremum.selftest.js';
 import './tasks/rate.selftest.js';
 import './tasks/intersection.selftest.js';
@@ -84,7 +92,8 @@ newBtn.addEventListener('click', async () => {
 const shotBtn = document.createElement('button');
 shotBtn.type = 'button';
 shotBtn.id = 'screenshot';
-shotBtn.textContent = '📷 Ta skjermbilde';
+shotBtn.className = 'accent-btn';
+shotBtn.textContent = 'Ta skjermbilde';
 const shotMsg = document.createElement('div');
 shotMsg.className = 'shot-msg';
 let shotTimer = null;

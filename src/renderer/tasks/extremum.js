@@ -1,4 +1,4 @@
-// Question 4 "Høyeste / laveste verdi": turning points and the largest/smallest value of f on the
+// Question 5 "Høyeste / laveste verdi": turning points and the largest/smallest value of f on the
 // domain (or the default range 0 to 10).
 import * as ggb from '../ggb.js';
 import { registerQuestion } from '../tasks.js';
@@ -11,7 +11,7 @@ const H = 1e-4;
 
 registerQuestion({
   id: 'ekstrem',
-  n: 4,
+  n: 5,
   title: 'Høyeste / laveste verdi',
   example: 'Toppunkt, bunnpunkt, størst mulig volum',
   create(body, env) {

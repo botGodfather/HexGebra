@@ -15,6 +15,9 @@ export async function mountPanel({ fresh = true } = {}) {
   }
   const host = document.createElement('div');
   host.className = 'selftest-host';
+  // Out of sight and as wide as the sidebar, so it never takes width from GeoGebra (as a flex item
+  // of the body it would).
+  host.style.cssText = 'position: absolute; left: -2000px; top: 0; width: 380px;';
   document.body.append(host);
   const panel = createPanel(host, { prefix: `st${++count}` });
   const q = (key) => {
@@ -26,9 +29,14 @@ export async function mountPanel({ fresh = true } = {}) {
     host,
     panel,
     field: q,
-    set(key, v) { q(key).value = v; },
-    // Fills several fields: t.fill({ fn: 'x^2', a: '0' }).
-    fill(values) { for (const [k, v] of Object.entries(values)) q(k).value = v; },
+    set(key, v) { t.fill({ [key]: v }); },
+    // Fills several fields: t.fill({ fn: 'x^2', a: '0' }). A checkbox takes true or false.
+    fill(values) {
+      for (const [k, v] of Object.entries(values)) {
+        const el = q(k);
+        if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
+      }
+    },
     pick(id) {
       const head = host.querySelector(`[data-question="${id}"] .card-head`);
       if (!head) throw new Error(`no card ${id}`);

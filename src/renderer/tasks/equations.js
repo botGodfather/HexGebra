@@ -1,4 +1,4 @@
-// Question 10 "To ukjente (likningssett)": two linear equations in x and y as lines l_1, l_2 in
+// Question 14 "To ukjente (likningssett)": two linear equations in x and y as lines l_1, l_2 in
 // GeoGebra, and their intersection point.
 import * as ggb from '../ggb.js';
 import * as runTracker from '../runTracker.js';
@@ -21,7 +21,7 @@ function textInput(id, key, placeholder, math) {
 
 registerQuestion({
   id: 'likningssett',
-  n: 10,
+  n: 14,
   title: 'To ukjente (likningssett)',
   example: '2 T-skjorter og 2 bukser koster 1496 kr …',
   section1: 'off',

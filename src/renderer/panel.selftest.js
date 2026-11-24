@@ -4,10 +4,20 @@ import * as ggb from './ggb.js';
 import { withPanel, near } from './selftestPanel.js';
 
 const TITLES = [
-  'Tegn grafen', 'Finn verdien når x = …', 'Når er f(x) lik …?', 'Høyeste / laveste verdi',
-  'Gjennomsnittlig vekstfart', 'Momentan vekstfart', 'Når er to grafer like?',
-  'Finn modell fra tabell (regresjon)', 'Vekstfaktor og prosent', 'To ukjente (likningssett)',
+  'Tegn grafen', 'Finn y-verdien når x = …', 'Når er y = f(x) lik …?', 'Når er f(x) over/under …?',
+  'Høyeste / laveste verdi', 'Gjennomsnittlig vekstfart', 'Momentan vekstfart', 'Når er to grafer like?',
+  'Funksjon fra to punkter', 'Finn modell fra tabell (regresjon)', 'Er modellen god? Gyldighetsområde',
+  'Systematisk oversikt (regneark)', 'Vekstfaktor og prosent', 'To ukjente (likningssett)',
 ];
+const IDS = ['tegn', 'verdi', 'losning', 'ulikhet', 'ekstrem', 'snittvekst', 'momentan', 'skjaering', 'topunkt',
+  'regresjon', 'modell', 'oversikt', 'vekst', 'likningssett'];
+const EXAMPLES = {
+  verdi: 'Hvor mye er det etter 7 år?',
+  ulikhet: 'Hvor mange døgn var temperaturen over 0 °C?',
+  topunkt: 'Fra 290 000 til 340 000 på 8 måneder',
+  modell: 'Vis at K er en god modell. Vurder gyldighetsområdet.',
+  oversikt: 'Lag en systematisk oversikt … for at volumet blir størst',
+};
 
 // Clicks a symbol button the way a mouse does (mousedown, then click).
 function press(bar, label) {
@@ -21,12 +31,16 @@ function press(bar, label) {
 
 registerCases('panel', [
   {
-    name: 'ten question cards in order, exactly one selected, the sidebar headings',
+    name: 'fourteen question cards in order, exactly one selected, the sidebar headings',
     run: () => withPanel(async (t) => {
       const cards = [...t.host.querySelectorAll('.card')];
       const titles = cards.map((c) => c.querySelector('.card-title').textContent);
       if (JSON.stringify(titles) !== JSON.stringify(TITLES)) throw new Error('titles: ' + JSON.stringify(titles));
-      if (cards.map((c) => c.querySelector('.badge').textContent).join() !== '1,2,3,4,5,6,7,8,9,10') throw new Error('badges');
+      if (cards.map((c) => c.querySelector('.badge').textContent).join() !== '1,2,3,4,5,6,7,8,9,10,11,12,13,14') throw new Error('badges');
+      if (cards.map((c) => c.dataset.question).join() !== IDS.join()) throw new Error('ids: ' + cards.map((c) => c.dataset.question));
+      for (const [id, ex] of Object.entries(EXAMPLES)) {
+        if (t.host.querySelector(`[data-question="${id}"] .card-example`).textContent !== `«${ex}»`) throw new Error('example of ' + id);
+      }
       if (!cards.every((c) => /^«.+»$/.test(c.querySelector('.card-example').textContent))) throw new Error('examples');
       t.pick('momentan');
       if (t.host.querySelectorAll('.card.selected').length !== 1) throw new Error('not exactly one selected');
@@ -99,7 +113,7 @@ registerCases('panel', [
       press(bar, 'π');
       x.value += '/2';
       if (!(await t.click())) throw new Error('run with x = π/2 failed: ' + t.error());
-      near(ggb.xy('P').x, Math.PI / 2, 1e-9, 'x of P');
+      near(ggb.xy('A').x, Math.PI / 2, 1e-9, 'x of A');
     }),
   },
   {
@@ -129,6 +143,46 @@ registerCases('panel', [
       if (!(await t.click())) throw new Error('run failed: ' + t.error());
       near(ggb.value('f(4)'), 1 + Math.E + 0.5, 1e-9, 'f(4)');
     }),
+  },
+  {
+    name: 'section 1 says that f(x) is y (tilbakemelding 4 D)',
+    run: () => withPanel(async (t) => {
+      const fn = t.field('fn');
+      const label = t.host.querySelector(`label[for="${fn.id}"]`);
+      if (!label || label.textContent !== 'y = f(x) =') throw new Error('label: ' + (label && label.textContent));
+      const hints = [...fn.closest('.field').querySelectorAll('.hint')].map((e) => e.textContent);
+      if (!hints.includes('f(x) er det samme som y: verdien du får på y-aksen. Skriv x^2 for x². Komma eller punktum går bra.')) throw new Error('hint: ' + hints);
+      const k = t.field('k');
+      const kl = t.host.querySelector(`label[for="${k.id}"]`);
+      if (kl.textContent !== 'y = f(x) skal være lik') throw new Error('k label: ' + kl.textContent);
+      if (!kl.parentElement.textContent.includes('Skriv tallet y skal være lik, f.eks. 80. Selve funksjonen skriver du øverst.')) throw new Error('k hint');
+    }),
+  },
+  {
+    name: 'Hexline purple: accent buttons and selected card, no emoji (tilbakemelding 4 B)',
+    async run() {
+      await window.__hexgebraStartup;
+      const side = document.getElementById('sidebar');
+      const shot = document.getElementById('screenshot');
+      if (shot.textContent !== 'Ta skjermbilde') throw new Error('screenshot text: ' + shot.textContent);
+      const css = getComputedStyle(document.documentElement);
+      const want = { '--accent': '#6d4aff', '--accent-hover': '#7552ff', '--accent-soft': '#efeaff' };
+      for (const [k, v] of Object.entries(want)) if (css.getPropertyValue(k).trim().toLowerCase() !== v) throw new Error(k + ': ' + css.getPropertyValue(k));
+      const accent = 'rgb(109, 74, 255)';
+      const bgOf = (e) => getComputedStyle(e).backgroundColor;
+      if (bgOf(shot) !== accent || getComputedStyle(shot).color !== 'rgb(255, 255, 255)') throw new Error('screenshot button: ' + bgOf(shot));
+      const run = side.querySelector('[data-action="run"]');
+      if (bgOf(run) !== accent || getComputedStyle(run).color !== 'rgb(255, 255, 255)') throw new Error('run button: ' + bgOf(run));
+      const card = side.querySelector('.card.selected');
+      if (getComputedStyle(card).borderTopColor !== accent) throw new Error('selected card border: ' + getComputedStyle(card).borderTopColor);
+      if (bgOf(card.querySelector('.card-head')) !== 'rgb(239, 234, 255)') throw new Error('selected card background');
+      if (bgOf(card.querySelector('.badge')) !== accent) throw new Error('badge');
+      // Secondary buttons stay neutral.
+      for (const b of [document.getElementById('new-task'), side.querySelector('.sym'), side.querySelector('[data-action="regression-window"]')]) {
+        if (bgOf(b) === accent) throw new Error('secondary button is purple: ' + b.textContent);
+      }
+      if (/\p{Extended_Pictographic}/u.test(side.textContent)) throw new Error('emoji in the sidebar');
+    },
   },
   {
     name: 'axis tip in the header (tilbakemelding 3)',

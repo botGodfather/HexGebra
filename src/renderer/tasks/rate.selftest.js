@@ -1,11 +1,11 @@
-// Selftests for questions 5 and 6 (gjennomsnittlig og momentan vekstfart) against real GeoGebra.
+// Selftests for questions 6 and 7 (gjennomsnittlig og momentan vekstfart) against real GeoGebra.
 import { registerCases } from '../selftest.js';
 import * as ggb from '../ggb.js';
 import { withPanel, near } from '../selftestPanel.js';
 
 registerCases('rate', [
   {
-    name: 'average rate of x^2 from 1 to 3 is 4 (question 5)',
+    name: 'average rate of x^2 from 1 to 3 is 4 (question 6)',
     run: () => withPanel(async (t) => {
       if (!(await t.run('snittvekst', { fn: 'x^2', x1: '1', x2: '3' }))) throw new Error('run failed: ' + t.error());
       near(t.question('snittvekst').lastRate, 4, 1e-9, 'v');
@@ -23,7 +23,7 @@ registerCases('rate', [
     }),
   },
   {
-    name: 'average rate: validation and an undefined end (question 5)',
+    name: 'average rate: validation and an undefined end (question 6)',
     run: () => withPanel(async (t) => {
       if (await t.run('snittvekst', { fn: 'x^2', x1: '2', x2: '2' })) throw new Error('x1 = x2 accepted');
       if (t.error() !== '«fra x =» og «til x =» må være to forskjellige tall.') throw new Error('message: ' + t.error());
@@ -36,7 +36,7 @@ registerCases('rate', [
     }),
   },
   {
-    name: 'instantaneous rate of x^2 at 3 is 6, with a tangent (question 6)',
+    name: 'instantaneous rate of x^2 at 3 is 6, with a tangent (question 7)',
     run: () => withPanel(async (t) => {
       if (!(await t.run('momentan', { fn: 'x^2', x0: '3', Y: 'arealet' }))) throw new Error('run failed: ' + t.error());
       const q = t.question('momentan');
@@ -72,7 +72,7 @@ registerCases('rate', [
     }),
   },
   {
-    name: 'instantaneous rate outside the domain is refused (question 6)',
+    name: 'instantaneous rate outside the domain is refused (question 7)',
     run: () => withPanel(async (t) => {
       if (!(await t.run('momentan', { fn: 'x^2', a: '0', b: '5', x0: '7' }))) throw new Error('run failed');
       if (t.error() !== 'Funksjonen er ikke definert for x = 7.') throw new Error('note: ' + t.error());

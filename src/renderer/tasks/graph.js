@@ -1,5 +1,5 @@
-// The function from section 1 and questions 1-3: "Tegn grafen", "Finn verdien når x = …" and
-// "Når er f(x) lik …?". Also the shared run for every question that uses the function (1-7).
+// The function from section 1 and questions 1-3: "Tegn grafen", "Finn y-verdien når x = …" and
+// "Når er y = f(x) lik …?". Also the shared run for every question that uses the function.
 import * as ggb from '../ggb.js';
 import * as runTracker from '../runTracker.js';
 import { registerQuestion } from '../tasks.js';
@@ -8,14 +8,16 @@ import {
 } from '../ui.js';
 import { getDecimals } from '../settings.js';
 import {
-  normalizeExpression, nextFunctionName, echoValue, stripFunctionPrefix, echoExpression, hasVariableX,
+  normalizeExpression, nextFunctionName, echoValue, stripFunctionPrefix, echoExpression, hasVariableX, ggbNumber,
 } from '../../lib/format.js';
-import { defineFunction, pointOnGraph, horizontalLine, intersect, viewBox } from '../../lib/commands.js';
+import {
+  defineFunction, horizontalLine, verticalLine, intersect, intersectAt, viewBox,
+} from '../../lib/commands.js';
 import {
   graphSentence, valueAtSentence, solveForSentence, solveForFunctionSentence, DEFAULT_RANGE_NOTE,
 } from '../../lib/sentences.js';
 
-// The function section owns the function under this form id (one function for questions 1-7).
+// The function section owns the function under this form id (one function for all the questions that use it).
 export const FN_ID = 'funksjon';
 const SAMPLES = 50;
 
@@ -116,9 +118,9 @@ export function searchOutside(cmdFor, lo, hi) {
   return found.sort((p, q) => p.x - q.x);
 }
 
-// Runs a question that uses the function from section 1 (questions 1-7):
+// Runs a question that uses the function from section 1:
 // 1. reads section 1 (an error there stops the run) and the question's own fields (prepare(fn) returns
-//    its values, or false after showing why not);
+//    its values, or false after showing why not; it may be async, e.g. to ask before overwriting cells);
 // 2. checks the function name;
 // 3. inside safeRun: deletes the question's own objects from the last run (runTracker.begin), names the
 //    axes, defines or redefines the function (or uses the existing one picked) and calls
@@ -138,7 +140,7 @@ export async function runFunctionQuestion(env, qid, { prepare, act, interval = f
   }
   const wanted = newFunctionName(env.err, FN_ID, fn.combo, fn.nameField);
   if (wanted === false) return false;
-  const p = prepare ? prepare(fn, wanted) : {};
+  const p = prepare ? await prepare(fn, wanted) : {};
   if (p === false) return false;
   const d = getDecimals();
   let out = null;
@@ -196,10 +198,12 @@ registerQuestion({
   },
 });
 
+// Question 2 reads the value the way it is done by hand in GeoGebra: the vertical line x = a and its
+// intersection with the graph (not a point defined as (a, f(a))). y is read from that point.
 registerQuestion({
   id: 'verdi',
   n: 2,
-  title: 'Finn verdien når x = …',
+  title: 'Finn y-verdien når x = …',
   example: 'Hvor mye er det etter 7 år?',
   create(body, env) {
     const xField = mathNumber(`${env.prefix}-x`, 'x =', 'x');
@@ -212,22 +216,31 @@ registerQuestion({
           return { x0, shown };
         },
         act({ name, fn, p: { x0, shown }, d, created }) {
-          const y0 = ggb.value(`${name}(${x0})`);
-          const defined = Number.isFinite(y0);
-          viewFunctions([name], fn.domain.lo, fn.domain.hi, { extraXs: defined ? [x0] : [], extraYs: defined ? [y0] : [] });
-          if (!defined) return { note: notDefinedAt(shown) };
-          const label = freeLabel('P');
-          ggb.cmd(pointOnGraph(label, name, x0));
-          created.push(label);
-          return { sentence: valueAtSentence({ name, x: shown, y: y0, d, X: fn.X, Y: fn.Y }) };
+          const line = freeLabel('l_x');
+          if (!ggb.cmd(verticalLine(line, ggbNumber(x0)))) return false;
+          const got = ggb.cmdLabels(intersectAt(freeLabel('A'), name, line, `(${ggbNumber(x0)}, 0)`));
+          const point = got[0];
+          const pt = point ? ggb.xy(point) : { x: NaN, y: NaN };
+          const defined = Number.isFinite(pt.x) && Number.isFinite(pt.y);
+          if (!defined) {
+            // f is not defined at x0: nothing is left drawn, and the message says why.
+            for (const l of [...got, line]) if (ggb.exists(l)) ggb.del(l);
+            viewFunctions([name], fn.domain.lo, fn.domain.hi);
+            return { note: notDefinedAt(shown) };
+          }
+          created.push(line, point);
+          // The intersection with a vertical line is exact; anything else would be a wrong number.
+          if (Math.abs(pt.x - x0) > 1e-9 * Math.max(1, Math.abs(x0))) return false;
+          viewFunctions([name], fn.domain.lo, fn.domain.hi, { extraXs: [x0], extraYs: [pt.y] });
+          return { sentence: valueAtSentence({ name, x: shown, y: pt.y, d, X: fn.X, Y: fn.Y }) };
         },
       }),
     };
   },
 });
 
-export const K_LABEL = 'f(x) skal være lik';
-export const K_HINT = 'Skriv tallet f(x) skal være lik, f.eks. 80. Selve funksjonen skriver du øverst.';
+export const K_LABEL = 'y = f(x) skal være lik';
+export const K_HINT = 'Skriv tallet y skal være lik, f.eks. 80. Selve funksjonen skriver du øverst.';
 export const K_MISSING = 'Skriv inn tallet f(x) skal være lik, f.eks. 80.';
 export const SAME_FUNCTION = 'Begge sider er den samme funksjonen.';
 
@@ -251,7 +264,7 @@ export const K_NOT_NUMBER = 'Skriv inn verdien for f(x) som et tall, eller et ut
 registerQuestion({
   id: 'losning',
   n: 3,
-  title: 'Når er f(x) lik …?',
+  title: 'Når er y = f(x) lik …?',
   example: 'Når var temperaturen 80 grader?',
   create(body, env) {
     const kField = mathNumber(`${env.prefix}-k`, K_LABEL, 'k');
@@ -264,7 +277,7 @@ registerQuestion({
       run: () => runFunctionQuestion(env, 'losning', {
         interval: true,
         // A number (or number expression) k: f(x) = k, solved with the line y = k. An expression with
-        // x (a typed "f(x) =" or "y =" in front is dropped): f(x) = g(x), solved like question 7 with
+        // x (a typed "f(x) =" or "y =" in front is dropped): f(x) = g(x), solved like question 8 with
         // g as the question's own function.
         prepare() {
           const text = stripFunctionPrefix(kField.input.value);

@@ -15,7 +15,24 @@ registerCases('graph', [
       if (!(await t.run('verdi', { ...RANGE, x: '5' }))) throw new Error('run failed: ' + t.error());
       near(ggb.value('f(5)'), 67.5, 1e-9, 'f(5)');
       if (!t.sentences().includes('f(5) = 67,5')) throw new Error('sentence missing f(5) = 67,5: ' + t.sentences());
-      if (!ggb.exists('P')) throw new Error('point P missing');
+      // Tilbakemelding 4 C: the vertical line x = 5 and its intersection with the graph, not (5, f(5)).
+      const a = ggb.getApplet();
+      if (a.getObjectType('l_x') !== 'line' || !/x\s*=\s*5/.test(a.getValueString('l_x'))) throw new Error('line: ' + a.getValueString('l_x'));
+      if (!/^(Intersect|Skjæring)\(f, l_x/.test(a.getCommandString('A'))) throw new Error('A: ' + a.getCommandString('A'));
+      near(ggb.xy('A').x, 5, 1e-12, 'x of A'); near(ggb.xy('A').y, 67.5, 1e-9, 'y of A');
+      if (t.sentence() !== 'f(5) = 67,5. Punktet (5, 67,5) ligger på grafen: x = 5 gir y = 67,5.') throw new Error('sentence: ' + t.sentence());
+      // A rerun replaces its own line and point.
+      if (!(await t.run('verdi', { x: '2' }))) throw new Error('rerun failed: ' + t.error());
+      near(ggb.xy('A').y, 42, 1e-9, 'y of A after the rerun');
+      if (ggb.exists('A_1') || ggb.exists('l_x_1')) throw new Error('rerun: ' + ggb.allNames());
+      // Names already in use are not taken: a hand-made A and l_x stay as they are.
+      ggb.newConstruction();
+      if (!ggb.cmd('A=(1, 1)') || !ggb.cmd('l_x: y = 1')) throw new Error('could not make A and l_x');
+      if (!(await t.run('verdi', { x: '2' }))) throw new Error('third run failed: ' + t.error());
+      if (ggb.xy('A').x !== 1 || a.getObjectType('A_1') !== 'point' || !/y\s*=\s*1/.test(a.getValueString('l_x'))) throw new Error('hand-made objects: ' + ggb.allNames());
+      if (!/^(Intersect|Skjæring)\(f, l_x_1/.test(a.getCommandString('A_1'))) throw new Error('A_1: ' + a.getCommandString('A_1'));
+      const card = t.host.querySelector('[data-question="verdi"]');
+      if (card.querySelector('.card-title').textContent !== 'Finn y-verdien når x = …') throw new Error('title');
     }),
   },
   {
@@ -84,15 +101,15 @@ registerCases('graph', [
       if (!(await t.run('verdi', { ...RANGE, x: '5' }))) throw new Error('value run failed');
       if (!(await t.run('losning', { k: '80' }))) throw new Error('solve run failed');
       // Switching question and running did not delete the other question's point.
-      if (!ggb.exists('P') || !ggb.exists('L')) throw new Error('P or L missing');
+      if (!ggb.exists('A') || !ggb.exists('L')) throw new Error('A or L missing');
       t.set('fn', '2x^');
       if (await t.click()) throw new Error('bad input was accepted');
       t.set('fn', F);
       if (!(await t.run('losning'))) throw new Error('solve rerun failed');
       if (!(await t.run('verdi'))) throw new Error('value rerun failed');
-      if (ggb.exists('P_1') || ggb.exists('L_1')) throw new Error('duplicate P_1/L_1 created');
-      if (ggb.getApplet().getAllObjectNames('line').length !== 1) throw new Error('expected one line');
-      if (ggb.getApplet().getAllObjectNames('point').length !== 3) throw new Error('expected P plus 2 intersections');
+      if (ggb.exists('A_1') || ggb.exists('L_1') || ggb.exists('l_x_1')) throw new Error('duplicate A_1/L_1/l_x_1 created');
+      if (ggb.getApplet().getAllObjectNames('line').length !== 2) throw new Error('expected the lines x = 5 and y = 80');
+      if (ggb.getApplet().getAllObjectNames('point').length !== 3) throw new Error('expected A plus 2 intersections');
     }),
   },
   {
@@ -123,7 +140,7 @@ registerCases('graph', [
       if (!(await t.run('verdi', { fn: F, a: '0', b: '10', x: '12' }))) throw new Error('run failed');
       if (/NaN|null|undefined/.test(t.sentences())) throw new Error('sentence: ' + t.sentences());
       if (!t.errorShown() || t.error() !== 'Funksjonen er ikke definert for x = 12.') throw new Error('error line: ' + t.error());
-      if (ggb.exists('P')) throw new Error('undefined point P created');
+      if (ggb.exists('A') || ggb.exists('l_x')) throw new Error('undefined point A or its line kept: ' + ggb.allNames());
     }),
   },
   {
@@ -229,7 +246,7 @@ registerCases('graph', [
     run: () => withPanel(async (t) => {
       if (!(await t.run('verdi', { fn: 'sin(x)', x: 'π/2' }))) throw new Error('run failed: ' + t.error());
       if (!t.sentence().startsWith('f(π/2) = 1.')) throw new Error('sentence: ' + t.sentence());
-      near(ggb.xy('P').x, Math.PI / 2, 1e-12, 'x of P');
+      near(ggb.xy('A').x, Math.PI / 2, 1e-12, 'x of A');
       if (!(await t.run('losning', { fn: 'x', a: '0', b: '1', k: '1/3' }))) throw new Error('run failed: ' + t.error());
       if (!t.sentence().includes('linjen y = 1/3') || !t.sentence().includes('x = 0,33')) throw new Error('sentence: ' + t.sentence());
       if (!(await t.run('verdi', { a: '', b: '', x: '2*pi' }))) throw new Error('run failed: ' + t.error());
@@ -282,8 +299,8 @@ registerCases('graph', [
       if (await t.run('losning', { k: '' })) throw new Error('empty accepted');
       if (t.error() !== 'Skriv inn tallet f(x) skal være lik, f.eks. 80.') throw new Error('message: ' + t.error());
       const label = t.host.querySelector('label[for$="-losning-k"]');
-      if (!label || label.textContent !== 'f(x) skal være lik') throw new Error('label: ' + (label && label.textContent));
-      if (!label.parentElement.textContent.includes('Skriv tallet f(x) skal være lik, f.eks. 80. Selve funksjonen skriver du øverst.')) throw new Error('hint missing');
+      if (!label || label.textContent !== 'y = f(x) skal være lik') throw new Error('label: ' + (label && label.textContent));
+      if (!label.parentElement.textContent.includes('Skriv tallet y skal være lik, f.eks. 80. Selve funksjonen skriver du øverst.')) throw new Error('hint missing');
     }),
   },
   {

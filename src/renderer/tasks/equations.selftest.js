@@ -1,4 +1,4 @@
-// Selftests for question 10 "To ukjente (likningssett)" against real GeoGebra.
+// Selftests for question 14 "To ukjente (likningssett)" against real GeoGebra.
 import { registerCases } from '../selftest.js';
 import * as ggb from '../ggb.js';
 import { withPanel } from '../selftestPanel.js';

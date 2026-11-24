@@ -1,4 +1,4 @@
-// Questions 5 "Gjennomsnittlig vekstfart" and 6 "Momentan vekstfart".
+// Questions 6 "Gjennomsnittlig vekstfart" and 7 "Momentan vekstfart".
 import * as ggb from '../ggb.js';
 import { registerQuestion } from '../tasks.js';
 import { pair, symbolBar, numberField } from '../ui.js';
@@ -12,7 +12,7 @@ import {
 
 registerQuestion({
   id: 'snittvekst',
-  n: 5,
+  n: 6,
   title: 'Gjennomsnittlig vekstfart',
   example: 'Hvor mye steg den i gjennomsnitt per uke?',
   create(body, env) {
@@ -74,7 +74,7 @@ function hasKink(name, x0, y0) {
 
 registerQuestion({
   id: 'momentan',
-  n: 6,
+  n: 7,
   title: 'Momentan vekstfart',
   example: 'Hvor fort steg den akkurat da x = 22?',
   create(body, env) {

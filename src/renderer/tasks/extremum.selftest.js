@@ -1,4 +1,4 @@
-// Selftests for question 4 "Høyeste / laveste verdi".
+// Selftests for question 5 "Høyeste / laveste verdi".
 import { registerCases } from '../selftest.js';
 import * as ggb from '../ggb.js';
 import { withPanel } from '../selftestPanel.js';

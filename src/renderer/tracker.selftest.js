@@ -118,7 +118,7 @@ registerCases('tracker', [
         if (!(await t.form.run())) throw new Error('run after restore failed');
         if (JSON.stringify(ggb.functionNames()) !== '["f"]') throw new Error('functions: ' + ggb.functionNames());
         if (ggb.value('f(3)') !== 9) throw new Error('f not redefined in place');
-        if (ggb.exists('P_1')) throw new Error('old P was not replaced');
+        if (ggb.exists('A_1') || ggb.exists('l_x_1')) throw new Error('old A or l_x was not replaced');
       } finally { t.done(); }
     },
   },
@@ -136,7 +136,7 @@ registerCases('tracker', [
         t.set('fn', 'x^2');
         if (!(await t.form.run())) throw new Error('run after restore failed');
         if (Math.abs(ggb.value('f(5)') - 67.5) > 1e-9) throw new Error('restored f was taken over');
-        if (!ggb.exists('P')) throw new Error('restored P was deleted');
+        if (!ggb.exists('A')) throw new Error('restored A was deleted');
       } finally { t.done(); }
     },
   },
@@ -209,9 +209,9 @@ registerCases('tracker', [
       ggb.setPerspective('AG');
       await new Promise((r) => setTimeout(r, 300));
       const items = document.querySelectorAll('#ggb .toolbar_button');
-      if (items.length !== 9) throw new Error('toolbar has ' + items.length + ' tools, expected 9');
+      if (items.length !== 10) throw new Error('toolbar has ' + items.length + ' tools, expected 10');
       const names = ggb.TOOLBAR.split('|').map((m) => ggb.getApplet().getToolName(Number(m.trim())));
-      const want = ['Flytt', 'Nytt punkt', 'Linje', 'Skjæring mellom to objekt', 'Ekstremalpunkt', 'Nullpunkt', 'Regresjonsanalyse', 'Tekst', 'Avstand eller lengde'];
+      const want = ['Flytt', 'Nytt punkt', 'Linje', 'Stigning', 'Skjæring mellom to objekt', 'Ekstremalpunkt', 'Nullpunkt', 'Regresjonsanalyse', 'Tekst', 'Avstand eller lengde'];
       if (JSON.stringify(names) !== JSON.stringify(want)) throw new Error('tools: ' + JSON.stringify(names));
     },
   },

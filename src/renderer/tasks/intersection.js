@@ -1,4 +1,4 @@
-// Question 7 "Når er to grafer like?": intersection points of f (section 1) and g on the domain (or
+// Question 8 "Når er to grafer like?": intersection points of f (section 1) and g on the domain (or
 // the default range 0 to 10).
 import * as ggb from '../ggb.js';
 import { registerQuestion } from '../tasks.js';
@@ -11,7 +11,7 @@ export const G_ID = 'skjaering-g';
 
 registerQuestion({
   id: 'skjaering',
-  n: 7,
+  n: 8,
   title: 'Når er to grafer like?',
   example: 'Når koster de to abonnementene like mye?',
   create(body, env) {

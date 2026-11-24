@@ -1,4 +1,4 @@
-// Selftests for question 8 "Finn modell fra tabell (regresjon)", driven through the sidebar panel.
+// Selftests for question 10 "Finn modell fra tabell (regresjon)", driven through the sidebar panel.
 // form.run() clicks "Gjør det i GeoGebra" with the regression card selected.
 import { registerCases } from '../selftest.js';
 import * as ggb from '../ggb.js';
@@ -395,7 +395,7 @@ registerCases('regression', [
         if (!(await t.form.run())) throw new Error('regression with M failed: ' + errorText(t.host));
         t.t.set('fn', 'x^3');
         if (await t.t.run('verdi')) throw new Error('function took M');
-        if (errorText(t.host) !== 'M er allerede brukt av modellen fra regresjonen (spørsmål 8).') throw new Error('message: ' + errorText(t.host));
+        if (errorText(t.host) !== 'M er allerede brukt av modellen fra regresjonen (spørsmål 10).') throw new Error('message: ' + errorText(t.host));
       } finally { t.done(); }
     },
   },

@@ -7,9 +7,10 @@ const CODEBASE = new URL(`../../${GGB_ROOT}/HTML5/5.0/web3d/`, import.meta.url).
 const LOAD_TIMEOUT_MS = 30000;
 
 // Trimmed toolbar (spec goal 3). Mode ids checked with getToolName() in bundle 5.4.937.0:
-// 0 Flytt, 1 Nytt punkt, 2 Linje (gjennom to punkt), 5 Skjæring mellom to objekt, 75 Ekstremalpunkt,
-// 76 Nullpunkt, 2021 Regresjonsanalyse, 17 Tekst, 38 Avstand eller lengde. The menu stays complete.
-export const TOOLBAR = '0 | 1 | 2 | 5 | 75 | 76 | 2021 | 17 | 38';
+// 0 Flytt, 1 Nytt punkt, 2 Linje (gjennom to punkt), 50 Stigning, 5 Skjæring mellom to objekt,
+// 75 Ekstremalpunkt, 76 Nullpunkt, 2021 Regresjonsanalyse, 17 Tekst, 38 Avstand eller lengde. The menu
+// stays complete. (Stigning is 50 in this bundle; 34 is "Sirkel definert ved sentrum og radius".)
+export const TOOLBAR = '0 | 1 | 2 | 50 | 5 | 75 | 76 | 2021 | 17 | 38';
 
 let api = null;
 let container = null;

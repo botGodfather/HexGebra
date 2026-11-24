@@ -1,4 +1,4 @@
-// Question 9 "Vekstfaktor og prosent": three sections. "Gjør det i GeoGebra" runs every section that has
+// Question 13 "Vekstfaktor og prosent": three sections. "Gjør det i GeoGebra" runs every section that has
 // something filled in, in order, and shows their sentences together. Section 1 fills in the growth
 // factor for section 2. The question has its own axis-name and function-name fields (section 1 of the
 // sidebar is not used).
@@ -181,7 +181,7 @@ export function createGrowthForm(container, env, formId = 'vekst') {
 
 registerQuestion({
   id: 'vekst',
-  n: 9,
+  n: 13,
   title: 'Vekstfaktor og prosent',
   example: 'Vekstfaktor, verdi etter n år, prosentvis endring',
   section1: 'off',

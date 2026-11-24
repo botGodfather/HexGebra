@@ -1,4 +1,4 @@
-// Selftests for question 7 "Når er to grafer like?".
+// Selftests for question 8 "Når er to grafer like?".
 import { registerCases } from '../selftest.js';
 import * as ggb from '../ggb.js';
 import { withPanel, near } from '../selftestPanel.js';
@@ -28,7 +28,7 @@ registerCases('intersection', [
       if (!(await t.run('skjaering', { g: '4' }))) throw new Error('run failed: ' + t.error());
       if (t.sentence() !== 'For x fra 0 til 10 er skjæringspunktet mellom f og g (2, 4). Utenfor x fra 0 til 10 er det også skjæringspunkt i (-2, 4).') throw new Error('sentence: ' + t.sentence());
       if (t.error() !== 'Oppgaven ga ingen start og slutt, så jeg har bare sett på x fra 0 til 10. Det kan finnes flere svar utenfor.') throw new Error('note: ' + t.error());
-      if (!ggb.exists('P')) throw new Error('the value question lost its point');
+      if (!ggb.exists('A')) throw new Error('the value question lost its point');
       if (JSON.stringify(ggb.functionNames().sort()) !== '["f","g"]') throw new Error('functions: ' + ggb.functionNames());
     }),
   },

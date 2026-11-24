@@ -4,7 +4,7 @@
 // - id: its run-tracker form id (its own points, lines, ... are owned under it);
 // - n: its number badge (and place in the list); title and example are the card's text;
 // - section1: how much of "1 · Funksjonen fra oppgaven" it uses: 'full', 'names' (only the name and
-//   axis-name fields) or 'off';
+//   axis-name fields), 'axes' (only the axis-name fields) or 'off';
 // - create(body, env) puts the question's own fields in body and returns { run(), ... }. run() is
 //   called by "Gjør det i GeoGebra" and resolves to true on success. env is the panel: env.fn (the
 //   function section), env.err (the error line), env.show(sentence) and env.clearSentence().

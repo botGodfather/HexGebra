@@ -1,4 +1,4 @@
-// Selftests for question 9 "Vekstfaktor og prosent". One click runs every section with input.
+// Selftests for question 13 "Vekstfaktor og prosent". One click runs every section with input.
 import { registerCases } from '../selftest.js';
 import * as ggb from '../ggb.js';
 import { withPanel } from '../selftestPanel.js';
