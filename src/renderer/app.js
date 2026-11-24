@@ -1,11 +1,67 @@
-import { loadGeoGebra, getApplet } from './ggb.js';
+import { loadGeoGebra, getApplet, cmd, valueString, del, newConstruction, setRounding } from './ggb.js';
 import { registerCases, runAll } from './selftest.js';
+import { getDecimals as readDecimals, saveDecimals } from './settings.js';
+import { getTasks } from './tasks.js';
+import * as runTracker from './runTracker.js';
 
-// deployggb.js lives here (relative to the project root); the web3d codebase is HTML5/5.0/web3d/ below it.
-export const GGB_ROOT = 'vendor/geogebra/GeoGebra';
+export function getDecimals() { return readDecimals(); }
 
 const ready = loadGeoGebra(document.getElementById('ggb'));
 ready.catch((err) => console.error('GeoGebra load failed:', err));
+
+function labelled(text, control) {
+  const wrap = document.createElement('label');
+  wrap.className = 'row';
+  const span = document.createElement('span');
+  span.textContent = text;
+  wrap.append(span, control);
+  return wrap;
+}
+
+const sidebar = document.getElementById('sidebar');
+
+const decimalSelect = document.createElement('select');
+decimalSelect.id = 'decimals';
+for (let n = 0; n <= 4; n++) decimalSelect.add(new Option(String(n), String(n)));
+decimalSelect.value = String(getDecimals());
+decimalSelect.addEventListener('change', () => {
+  saveDecimals(Number(decimalSelect.value));
+  ready.then(() => setRounding(getDecimals())).catch(() => {});
+});
+ready.then(() => setRounding(getDecimals())).catch(() => {});
+
+const taskSelect = document.createElement('select');
+taskSelect.id = 'task-picker';
+const tasks = getTasks();
+for (const t of tasks) taskSelect.add(new Option(t.title, t.id));
+
+const newBtn = document.createElement('button');
+newBtn.type = 'button';
+newBtn.id = 'new-task';
+newBtn.textContent = 'Ny oppgave';
+newBtn.addEventListener('click', () => {
+  if (!confirm('Vil du starte en ny oppgave? Alt i GeoGebra blir slettet.')) return;
+  newConstruction();
+  runTracker.reset();
+  mountTask();
+});
+
+const header = document.createElement('div');
+header.className = 'header';
+header.append(labelled('Oppgave', taskSelect), labelled('Desimaler', decimalSelect), newBtn);
+
+const taskHost = document.createElement('div');
+taskHost.id = 'task-host';
+
+function mountTask() {
+  taskHost.replaceChildren();
+  const task = getTasks().find((t) => t.id === taskSelect.value);
+  if (task) task.mount(taskHost);
+}
+taskSelect.addEventListener('change', mountTask);
+
+sidebar.append(header, taskHost);
+mountTask();
 
 registerCases('core', [
   {
@@ -14,6 +70,25 @@ registerCases('core', [
       await ready;
       const v = getApplet().getVersion();
       if (typeof v !== 'string' || !v) throw new Error('getVersion() is not a string');
+    },
+  },
+  {
+    name: 'decimals sync',
+    async run() {
+      await ready;
+      const old = decimalSelect.value;
+      try {
+        decimalSelect.value = '3';
+        decimalSelect.dispatchEvent(new Event('change'));
+        await ready;
+        if (!cmd('hexDecTest=1/3')) throw new Error('cmd failed');
+        const s = valueString('hexDecTest');
+        if (!s.endsWith('0.333')) throw new Error('expected 0.333 at end, got: ' + s);
+      } finally {
+        try { del('hexDecTest'); } catch { /* ignore */ }
+        decimalSelect.value = old;
+        decimalSelect.dispatchEvent(new Event('change'));
+      }
     },
   },
 ]);

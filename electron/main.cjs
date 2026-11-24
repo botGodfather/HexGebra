@@ -1,4 +1,4 @@
-const { app, BrowserWindow, protocol, session, net } = require('electron');
+const { app, BrowserWindow, protocol, session, net, clipboard, ipcMain } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -33,11 +33,12 @@ function blockNetwork() {
   );
 }
 
-async function runSelftest(win) {
-  const timer = setTimeout(() => {
-    console.log('SELFTEST_RESULT ' + JSON.stringify({ passed: 0, failed: 1, error: 'timeout after 90 s' }));
-    app.exit(1);
-  }, SELFTEST_TIMEOUT_MS);
+function selftestFail(error) {
+  console.log('SELFTEST_RESULT ' + JSON.stringify({ passed: 0, failed: 1, error }));
+  app.exit(1);
+}
+
+async function runSelftest(win, timer) {
   try {
     // Wait for the renderer to expose the selftest entry point.
     for (;;) {
@@ -77,11 +78,20 @@ function createWindow() {
     if (SELFTEST) console.log('[renderer]', event.message);
   });
   win.loadURL('hexgebra://app/src/index.html');
-  if (SELFTEST) win.webContents.once('did-finish-load', () => runSelftest(win));
+  if (SELFTEST) {
+    // The watchdog starts with the window so the process can never hang.
+    const timer = setTimeout(() => selftestFail('timeout after 90 s'), SELFTEST_TIMEOUT_MS);
+    win.webContents.once('did-fail-load', (e, code, desc, url) => {
+      clearTimeout(timer);
+      selftestFail(`did-fail-load ${code} ${desc} ${url}`);
+    });
+    win.webContents.once('did-finish-load', () => runSelftest(win, timer));
+  }
   return win;
 }
 
 app.whenReady().then(() => {
+  ipcMain.handle('hexgebra:copyText', (e, text) => { clipboard.writeText(String(text)); });
   registerAppProtocol();
   blockNetwork();
   createWindow();

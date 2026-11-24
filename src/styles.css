@@ -3,3 +3,19 @@ body { display: flex; }
 #ggb { flex: 1; min-width: 0; height: 100%; position: relative; }
 #ggb .ggb-error { padding: 24px; color: #b00020; font-size: 16px; }
 #sidebar { flex: 0 0 380px; width: 380px; height: 100%; box-sizing: border-box; border-left: 1px solid #ddd; background: #fafafa; overflow-y: auto; }
+
+#sidebar { padding: 12px; font-size: 14px; color: #222; }
+#sidebar .header { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid #ddd; }
+#sidebar .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#sidebar select, #sidebar input { font: inherit; padding: 5px 6px; box-sizing: border-box; }
+#sidebar .row select { width: 220px; }
+#sidebar button { font: inherit; padding: 6px 10px; cursor: pointer; }
+#sidebar .field { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
+#sidebar .field input { width: 100%; }
+#sidebar .hint { font-size: 12px; color: #666; }
+#sidebar .context-title, #sidebar .examples-title { font-weight: 600; margin: 10px 0 6px; }
+#sidebar .placeholder { color: #666; font-style: italic; }
+#sidebar .error-line { color: #b00020; margin: 8px 0; }
+#sidebar .sentence { display: flex; gap: 8px; align-items: flex-start; background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: 6px 8px; margin-bottom: 6px; }
+#sidebar .sentence p { flex: 1; margin: 0; }
+#sidebar .copy { flex: none; }

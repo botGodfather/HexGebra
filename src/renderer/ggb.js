@@ -1,5 +1,6 @@
 // Thin wrapper around the GeoGebra applet (deployggb.js is a classic script exposing GGBApplet).
-const GGB_ROOT = 'vendor/geogebra/GeoGebra';
+// deployggb.js lives here (relative to the project root); the web3d codebase is HTML5/5.0/web3d/ below it.
+export const GGB_ROOT = 'vendor/geogebra/GeoGebra';
 const CODEBASE = new URL(`../../${GGB_ROOT}/HTML5/5.0/web3d/`, import.meta.url).href;
 const LOAD_TIMEOUT_MS = 30000;
 
@@ -22,10 +23,26 @@ function showError(el) {
   el.append(div);
 }
 
-export function loadGeoGebra(el) {
-  container = el;
+function loadScript(src) {
   return new Promise((resolve, reject) => {
-    const fail = (err) => { showError(el); reject(err); };
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('deployggb.js mangler'));
+    document.head.append(s);
+  });
+}
+
+export async function loadGeoGebra(el) {
+  container = el;
+  if (typeof GGBApplet === 'undefined') {
+    try {
+      await loadScript(new URL(`../../${GGB_ROOT}/deployggb.js`, import.meta.url).href);
+    } catch (err) { showError(el); throw err; }
+  }
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const fail = (err) => { if (settled) return; settled = true; showError(el); reject(err); };
     if (typeof GGBApplet === 'undefined') return fail(new Error('deployggb.js mangler'));
     const timer = setTimeout(() => fail(new Error('GeoGebra timeout (30 s)')), LOAD_TIMEOUT_MS);
     const params = {
@@ -40,7 +57,8 @@ export function loadGeoGebra(el) {
       showResetIcon: false,
       enableShiftDragZoom: true,
       perspective: 'AG',
-      appletOnLoad: (a) => { clearTimeout(timer); api = a; a.setSize(el.clientWidth, el.clientHeight); resolve(); },
+      showKeyboardOnFocus: 'false',
+      appletOnLoad: (a) => { if (settled) return; settled = true; clearTimeout(timer); api = a; a.setSize(el.clientWidth, el.clientHeight); resolve(); },
     };
     const applet = new GGBApplet(params, true);
     applet.setHTML5Codebase(CODEBASE, true);
@@ -52,7 +70,14 @@ window.addEventListener('resize', () => {
   if (api && container) api.setSize(container.clientWidth, container.clientHeight);
 });
 
-export function cmd(command) { return !!getApplet().evalCommand(command); }
+let cmdFailures = 0;
+// Number of cmd() calls so far that GeoGebra rejected (used by ui.safeRun).
+export function cmdFailureCount() { return cmdFailures; }
+export function cmd(command) {
+  const ok = !!getApplet().evalCommand(command);
+  if (!ok) cmdFailures++;
+  return ok;
+}
 export function cmdLabels(command) {
   const r = getApplet().evalCommandGetLabels(command);
   return String(r || '').split(',').map((s) => s.trim()).filter(Boolean);
