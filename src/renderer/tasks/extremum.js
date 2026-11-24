@@ -63,9 +63,11 @@ export function createExtremumForm(container, formId = 'ekstrem') {
       for (const l of ggb.cmdLabels(extremum(name, a, b))) {
         const p = ggb.xy(l);
         if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) { ggb.del(l); continue; }
-        created.push(l);
         const left = ggb.value(`${name}(${p.x - H})`);
         const right = ggb.value(`${name}(${p.x + H})`);
+        // A neighbour outside [a, b] is undefined: not an interior turning point, the endpoint logic covers it.
+        if (!Number.isFinite(left) || !Number.isFinite(right)) { ggb.del(l); continue; }
+        created.push(l);
         turning.push({ x: p.x, y: p.y, kind: left < p.y && right < p.y ? 'max' : 'min' });
       }
       turning.sort((p, q) => p.x - q.x);

@@ -32,6 +32,20 @@ registerCases('extremum', [
     },
   },
   {
+    name: 'vertex at interval start is a max, not a min',
+    async run() {
+      const t = await setup();
+      try {
+        t.set('f', '-x^2'); t.set('a', '0'); t.set('b', '10');
+        if (!(await t.form.run())) throw new Error('run failed');
+        const all = texts(t.host);
+        if (all.some((s) => s.includes('Bunnpunktet'))) throw new Error('bogus Bunnpunktet: ' + JSON.stringify(all));
+        const want = 'Den største verdien i intervallet er f(0) = 0, ved starten av intervallet.';
+        if (!all.some((s) => s.includes(want))) throw new Error('sentences: ' + JSON.stringify(all));
+      } finally { t.done(); }
+    },
+  },
+  {
     name: 'endpoint max',
     async run() {
       const t = await setup();
