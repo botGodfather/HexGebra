@@ -19,3 +19,8 @@ body { display: flex; }
 #sidebar .sentence { display: flex; gap: 8px; align-items: flex-start; background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: 6px 8px; margin-bottom: 6px; }
 #sidebar .sentence p { flex: 1; margin: 0; }
 #sidebar .copy { flex: none; }
+
+#sidebar .data-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 8px; }
+#sidebar .data-table th:first-child, #sidebar .data-table td:first-child { width: 24px; }
+#sidebar .data-table input { width: 100%; box-sizing: border-box; }
+#sidebar textarea { width: 100%; box-sizing: border-box; }

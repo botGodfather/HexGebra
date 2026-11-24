@@ -6,6 +6,7 @@ import {
   normalizeExpression,
   formatExpression,
   nextFunctionName,
+  parsePastedTable,
 } from '../src/lib/format.js';
 
 test('formatNumber', () => {
@@ -49,4 +50,28 @@ test('nextFunctionName', () => {
   assert.equal(nextFunctionName([]), 'f');
   assert.equal(nextFunctionName(['f']), 'g');
   assert.equal(nextFunctionName(['f','g','h','p','q','r','s','t']), 'f_1');
+});
+
+test('parsePastedTable: tab, semicolon, newline separated pairs', () => {
+  assert.deepEqual(parsePastedTable('0\t3\n1\t5\n2\t7'), [[0, 3], [1, 5], [2, 7]]);
+  assert.deepEqual(parsePastedTable('0;3\r\n1;5'), [[0, 3], [1, 5]]);
+  assert.deepEqual(parsePastedTable('0 3\n1 5\n\n2 7\n'), [[0, 3], [1, 5], [2, 7]]);
+});
+
+test('parsePastedTable: decimal comma and unicode minus', () => {
+  assert.deepEqual(parsePastedTable('1,5;2,5'), [[1.5, 2.5]]);
+  assert.deepEqual(parsePastedTable('−1,5\t2'), [[-1.5, 2]]);
+});
+
+test('parsePastedTable: two lines (x values, y values) as copied from a PDF', () => {
+  assert.deepEqual(parsePastedTable('0\t1\t2\n3\t5\t7'), [[0, 3], [1, 5], [2, 7]]);
+  assert.deepEqual(parsePastedTable('0 1 2\n3 5 7'), [[0, 3], [1, 5], [2, 7]]);
+  assert.deepEqual(parsePastedTable('x\t0\t1\t2\ny\t3\t5\t7'), [[0, 3], [1, 5], [2, 7]]);
+  assert.deepEqual(parsePastedTable('År 0 1 2\nAntall 3,5 5 7'), [[0, 3.5], [1, 5], [2, 7]]);
+});
+
+test('parsePastedTable: header rows are skipped, junk gives no rows', () => {
+  assert.deepEqual(parsePastedTable('År\tAntall\n0\t3\n1\t5'), [[0, 3], [1, 5]]);
+  assert.deepEqual(parsePastedTable(''), []);
+  assert.deepEqual(parsePastedTable('hei'), []);
 });

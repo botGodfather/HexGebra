@@ -11,6 +11,8 @@ import './tasks/extremum.js';
 import './tasks/extremum.selftest.js';
 import './tasks/growth.js';
 import './tasks/growth.selftest.js';
+import './tasks/regression.js';
+import './tasks/regression.selftest.js';
 
 export function getDecimals() { return readDecimals(); }
 

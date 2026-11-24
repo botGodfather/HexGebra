@@ -62,3 +62,29 @@ export function nextFunctionName(existing) {
     }
   }
 }
+
+// Parse a pasted table into [x, y] rows. Accepts one pair per line (separated by tab, semicolon or
+// spaces; decimal comma allowed), or the exam-PDF form with all x values on one line and all y
+// values on the next. Leading header words (e.g. "År", "x", "Antall") are skipped.
+export function parsePastedTable(text) {
+  const lines = String(text)
+    .split(/\r?\n/)
+    .map((l) => l.trim().split(/[;\t]+|\s+/).filter((t) => t !== ''))
+    .filter((t) => t.length > 0);
+  const isNum = (t) => Number.isFinite(parseNumber(t));
+
+  if (lines.length === 2) {
+    const heads = lines.map((t) => !isNum(t[0]));
+    const [xs, ys] = lines.map((t, i) => (heads[i] ? t.slice(1) : t));
+    const bothHeaded = heads[0] && heads[1];
+    if (xs.length === ys.length && xs.length >= 1 && (bothHeaded || xs.length >= 3) && xs.every(isNum) && ys.every(isNum)) {
+      return xs.map((x, i) => [parseNumber(x), parseNumber(ys[i])]);
+    }
+  }
+
+  const rows = [];
+  for (const t of lines) {
+    if (t.length === 2 && t.every(isNum)) rows.push([parseNumber(t[0]), parseNumber(t[1])]);
+  }
+  return rows;
+}
