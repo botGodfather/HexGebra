@@ -1,0 +1,98 @@
+// Task "Topp-/bunnpunkt": turning points and the largest/smallest value of f on [a, b].
+import * as ggb from '../ggb.js';
+import * as runTracker from '../runTracker.js';
+import { registerTask } from '../tasks.js';
+import { functionCombo, numberField, contextFields, sentenceBox, errorLine, safeRun } from '../ui.js';
+import { getDecimals } from '../settings.js';
+import { extremum, viewBox } from '../../lib/commands.js';
+import { extremumSentence } from '../../lib/sentences.js';
+import { classifyExtremes } from '../../lib/extremes.js';
+import { resolveFunction } from './graph.js';
+
+const SAMPLES = 50;
+const H = 1e-4;
+
+function freeLabel(base) {
+  if (!ggb.exists(base)) return base;
+  for (let i = 1; ; i++) if (!ggb.exists(`${base}_${i}`)) return `${base}_${i}`;
+}
+
+function tag(widget, key) {
+  const input = widget.el.querySelector('input');
+  if (input) input.dataset.field = key;
+}
+
+export function createExtremumForm(container, formId = 'ekstrem') {
+  const combo = functionCombo(`${formId}-fn`, 'Funksjon');
+  const aField = numberField(`${formId}-a`, 'x fra', 0);
+  const bField = numberField(`${formId}-b`, 'til', 10);
+  const ctx = contextFields();
+  tag(combo, 'f'); tag(aField, 'a'); tag(bField, 'b');
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = 'Finn topp- og bunnpunkt';
+  const err = errorLine();
+  const sentences = sentenceBox();
+  container.append(combo.el, aField.el, bField.el, ctx.el, btn, err.el, sentences.el);
+
+  const form = { lastResult: null, run };
+
+  async function run() {
+    const a = aField.read();
+    const b = bField.read();
+    if (!Number.isFinite(a) || !Number.isFinite(b) || a >= b) {
+      err.show('Sjekk at «x fra» er mindre enn «til», og at begge er tall.');
+      return false;
+    }
+    const d = getDecimals();
+    const { X, Y } = ctx.read();
+    let out = null;
+    const ok = await safeRun(err, () => {
+      runTracker.begin(formId);
+      const failures = ggb.cmdFailureCount();
+      const name = resolveFunction(formId, combo, a, b);
+      if (ggb.cmdFailureCount() !== failures) return false;
+      const ys = [];
+      for (let i = 0; i <= SAMPLES; i++) ys.push(ggb.value(`${name}(${a + ((b - a) * i) / SAMPLES})`));
+      const v = viewBox(a, b, ys);
+      ggb.setView(v.xmin, v.xmax, v.ymin, v.ymax);
+
+      const created = [];
+      const turning = [];
+      for (const l of ggb.cmdLabels(extremum(name, a, b))) {
+        const p = ggb.xy(l);
+        if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) { ggb.del(l); continue; }
+        created.push(l);
+        const left = ggb.value(`${name}(${p.x - H})`);
+        const right = ggb.value(`${name}(${p.x + H})`);
+        turning.push({ x: p.x, y: p.y, kind: left < p.y && right < p.y ? 'max' : 'min' });
+      }
+      turning.sort((p, q) => p.x - q.x);
+      const fa = ggb.value(`${name}(${a})`);
+      const fb = ggb.value(`${name}(${b})`);
+      const result = classifyExtremes({ turning, a, fa, b, fb });
+      for (const e of [result.maxAtEnd, result.minAtEnd]) {
+        if (!e) continue;
+        const label = freeLabel('E');
+        ggb.cmd(`${label}=(${e.x}, ${e.y})`);
+        created.push(label);
+      }
+      runTracker.record(formId, created);
+      out = { result, sentence: extremumSentence({ name, result, a, b, d, X, Y }) };
+    });
+    if (!ok) return false;
+    form.lastResult = out.result;
+    sentences.show(out.sentence);
+    return true;
+  }
+
+  btn.addEventListener('click', run);
+  return form;
+}
+
+registerTask({
+  id: 'ekstrem',
+  title: 'Topp-/bunnpunkt',
+  mount(container) { createExtremumForm(container, 'ekstrem'); },
+});

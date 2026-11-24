@@ -5,6 +5,12 @@ import { getTasks } from './tasks.js';
 import * as runTracker from './runTracker.js';
 import './tasks/graph.js';
 import './tasks/graph.selftest.js';
+import './tasks/intersection.js';
+import './tasks/intersection.selftest.js';
+import './tasks/extremum.js';
+import './tasks/extremum.selftest.js';
+import './tasks/growth.js';
+import './tasks/growth.selftest.js';
 
 export function getDecimals() { return readDecimals(); }
 
