@@ -7,8 +7,9 @@ contextBridge.exposeInMainWorld('hexgebra', {
   captureRect: (rect) => ipcRenderer.invoke('hexgebra:captureRect', {
     x: rect.x, y: rect.y, width: rect.width, height: rect.height,
   }),
-  autosaveWrite: (b64) => ipcRenderer.invoke('hexgebra:autosaveWrite', String(b64)),
+  autosaveWrite: (b64, meta) => ipcRenderer.invoke('hexgebra:autosaveWrite', String(b64), String(meta || '')),
   autosaveRead: () => ipcRenderer.invoke('hexgebra:autosaveRead'),
   // Only answered when the app runs with --selftest.
   selftestClipboardImage: () => ipcRenderer.invoke('hexgebra:selftestClipboardImage'),
+  selftestPressShortcuts: () => ipcRenderer.invoke('hexgebra:selftestPressShortcuts'),
 });

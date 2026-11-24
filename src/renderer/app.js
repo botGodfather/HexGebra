@@ -4,7 +4,7 @@ import { getDecimals as readDecimals, saveDecimals } from './settings.js';
 import { getTasks } from './tasks.js';
 import * as runTracker from './runTracker.js';
 import { captureGgb } from './screenshot.js';
-import { startAutosave, writeEmpty } from './autosave.js';
+import { startAutosave, writeEmpty, flushOnClose } from './autosave.js';
 import './tasks/graph.js';
 import './tasks/graph.selftest.js';
 import './tasks/intersection.js';
@@ -16,6 +16,8 @@ import './tasks/growth.selftest.js';
 import './tasks/regression.js';
 import './tasks/regression.selftest.js';
 import './screenshot.selftest.js';
+import './tracker.selftest.js';
+import './shell.selftest.js';
 
 export function getDecimals() { return readDecimals(); }
 
@@ -37,8 +39,14 @@ const decimalSelect = document.createElement('select');
 decimalSelect.id = 'decimals';
 for (let n = 0; n <= 4; n++) decimalSelect.add(new Option(String(n), String(n)));
 decimalSelect.value = String(getDecimals());
+// Sentences already shown were rounded with the old setting and would disagree with GeoGebra.
+function clearShownSentences() {
+  document.querySelectorAll('#task-host .sentences').forEach((el) => el.replaceChildren());
+}
+
 decimalSelect.addEventListener('change', () => {
   saveDecimals(Number(decimalSelect.value));
+  clearShownSentences();
   ready.then(() => setRounding(getDecimals())).catch(() => {});
 });
 ready.then(() => setRounding(getDecimals())).catch(() => {});
@@ -122,6 +130,13 @@ registerCases('core', [
         if (!cmd('hexDecTest=1/3')) throw new Error('cmd failed');
         const s = valueString('hexDecTest');
         if (!s.endsWith('0.333')) throw new Error('expected 0.333 at end, got: ' + s);
+        // M2: the sentences already shown were rounded with the old setting, so they are cleared.
+        const box = taskHost.querySelector('.sentences');
+        if (!box) throw new Error('no sentence box in the task host');
+        box.append(document.createElement('div'));
+        decimalSelect.value = '1';
+        decimalSelect.dispatchEvent(new Event('change'));
+        if (box.childElementCount !== 0) throw new Error('old sentences still shown after changing decimals');
       } finally {
         try { del('hexDecTest'); } catch { /* ignore */ }
         decimalSelect.value = old;
@@ -132,3 +147,5 @@ registerCases('core', [
 ]);
 
 window.__hexgebraSelftest = runAll;
+// Main calls this when the window closes, for one last autosave.
+window.__hexgebraFlush = flushOnClose;

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, protocol, session, net, clipboard, ClipboardItem, nativeImage, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, protocol, session, net, clipboard, ClipboardItem, nativeImage, ipcMain } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -61,6 +61,36 @@ async function runSelftest(win, timer) {
   }
 }
 
+// Keys that would reload or close the page. Without an application menu Electron binds none of them,
+// so this is a second guard. Plain Ctrl+R still reaches GeoGebra (it has its own use for it).
+function isReloadOrClose(input) {
+  if (input.type !== 'keyDown') return false;
+  const key = String(input.key || '').toLowerCase();
+  const ctrl = input.control || input.meta;
+  return key === 'f5' || (ctrl && key === 'w') || (ctrl && key === 'f4') || (ctrl && input.shift && key === 'r');
+}
+
+const CLOSE_FLUSH_TIMEOUT_MS = 3000;
+
+function hardenWindow(win) {
+  const wc = win.webContents;
+  wc.on('before-input-event', (event, input) => { if (isReloadOrClose(input)) event.preventDefault(); });
+  // The app is one page: never navigate away from it (that would drop the construction).
+  wc.on('will-navigate', (event) => event.preventDefault());
+  wc.on('will-redirect', (event) => event.preventDefault());
+  wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+  // One last autosave when the window closes (the timer only saves every 30 s).
+  let flushed = false;
+  win.on('close', (event) => {
+    if (SELFTEST || flushed) return;
+    event.preventDefault();
+    flushed = true;
+    const flush = wc.executeJavaScript('window.__hexgebraFlush ? window.__hexgebraFlush() : null');
+    const timeout = new Promise((r) => setTimeout(r, CLOSE_FLUSH_TIMEOUT_MS));
+    Promise.race([flush, timeout]).catch((err) => console.error('Autosave on close failed:', err)).finally(() => win.destroy());
+  });
+}
+
 function createWindow() {
   const iconPath = path.join(APP_ROOT, 'assets', 'icon.png');
   const win = new BrowserWindow({
@@ -74,6 +104,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
     },
   });
+  hardenWindow(win);
   win.on('page-title-updated', (e) => {
     e.preventDefault();
     win.setTitle('HexGebra');
@@ -96,6 +127,14 @@ function createWindow() {
 }
 
 function autosavePath() { return path.join(app.getPath('userData'), 'autosave.ggb.txt'); }
+function autosaveMetaPath() { return path.join(app.getPath('userData'), 'autosave.tracker.json'); }
+
+async function atomicWrite(file, text) {
+  const tmp = file + '.tmp';
+  await fs.promises.mkdir(path.dirname(file), { recursive: true });
+  await fs.promises.writeFile(tmp, text, 'utf8');
+  await fs.promises.rename(tmp, file);
+}
 
 function registerIpc(getWindow) {
   ipcMain.handle('hexgebra:copyText', (e, text) => { clipboard.writeText(String(text)); });
@@ -109,15 +148,18 @@ function registerIpc(getWindow) {
     const blob = new Blob([image.toPNG()], { type: 'image/png' });
     await clipboard.write([new ClipboardItem({ 'image/png': blob })]);
   });
-  ipcMain.handle('hexgebra:autosaveWrite', async (e, b64) => {
-    const file = autosavePath();
-    const tmp = file + '.tmp';
-    await fs.promises.mkdir(path.dirname(file), { recursive: true });
-    await fs.promises.writeFile(tmp, String(b64), 'utf8');
-    await fs.promises.rename(tmp, file);
+  // The construction and the run tracker state (which objects each form owns) are two files, each
+  // written atomically. A mismatched pair is caught in the renderer by the tracker's marker token.
+  ipcMain.handle('hexgebra:autosaveWrite', async (e, b64, meta) => {
+    await atomicWrite(autosavePath(), String(b64));
+    await atomicWrite(autosaveMetaPath(), String(meta || ''));
   });
   ipcMain.handle('hexgebra:autosaveRead', async () => {
-    try { return await fs.promises.readFile(autosavePath(), 'utf8'); } catch { return null; }
+    let b64 = null;
+    let meta = null;
+    try { b64 = await fs.promises.readFile(autosavePath(), 'utf8'); } catch { return null; }
+    try { meta = await fs.promises.readFile(autosaveMetaPath(), 'utf8'); } catch { /* older autosave: no tracker state */ }
+    return { b64, meta };
   });
   if (SELFTEST) {
     ipcMain.handle('hexgebra:selftestClipboardImage', async () => {
@@ -129,10 +171,25 @@ function registerIpc(getWindow) {
       const size = img.getSize();
       return { empty: img.isEmpty(), width: size.width, height: size.height };
     });
+    // Presses the reload/close shortcuts as real key events and reports whether a menu exists.
+    ipcMain.handle('hexgebra:selftestPressShortcuts', async () => {
+      const wc = getWindow().webContents;
+      const press = (keyCode, modifiers = []) => {
+        wc.sendInputEvent({ type: 'keyDown', keyCode, modifiers });
+        wc.sendInputEvent({ type: 'keyUp', keyCode, modifiers });
+      };
+      press('R', ['control']);
+      press('R', ['control', 'shift']);
+      press('F5');
+      press('W', ['control']);
+      return { menuNull: Menu.getApplicationMenu() === null };
+    });
   }
 }
 
 app.whenReady().then(() => {
+  // No menu: the default one binds Ctrl+R / F5 to reload and Ctrl+W to close, which would wipe the construction.
+  Menu.setApplicationMenu(null);
   let mainWin = null;
   registerIpc(() => mainWin);
   registerAppProtocol();
@@ -140,4 +197,8 @@ app.whenReady().then(() => {
   mainWin = createWindow();
 });
 
-app.on('window-all-closed', () => app.quit());
+app.on('window-all-closed', () => {
+  // A selftest must never end without a result line (e.g. if a shortcut closed the window).
+  if (SELFTEST) selftestFail('window closed during selftest');
+  else app.quit();
+});
