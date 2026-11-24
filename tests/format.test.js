@@ -11,6 +11,8 @@ import {
   formatExact,
   displayExpression,
   stripFunctionPrefix,
+  validateFunctionName,
+  formatFixed,
 } from '../src/lib/format.js';
 
 test('formatNumber', () => {
@@ -136,4 +138,27 @@ test('parsePastedTableDetailed reports skipped lines in row mode', () => {
     { rows: [[0, 3], [2, 7]], skipped: [3, 5] });
   assert.deepEqual(parsePastedTableDetailed('0\t1\t2\n3\t5\t7'), { rows: [[0, 3], [1, 5], [2, 7]], skipped: [] });
   assert.deepEqual(parsePastedTableDetailed('0;3\n\n1;5'), { rows: [[0, 3], [1, 5]], skipped: [] });
+});
+
+test('validateFunctionName accepts letters, digits and _ after a letter', () => {
+  for (const n of ['K', 'M', 'K_1', 'kost', 'Inntekt2', 'Å', 'pris_ø', 'f_1', 'T']) {
+    assert.equal(validateFunctionName(n), null, n);
+  }
+});
+
+test('validateFunctionName rejects bad names, reserved names and GeoGebra commands', () => {
+  const msg = 'Ugyldig navn. Bruk f.eks. K eller K_1.';
+  for (const n of ['', ' ', '1K', '_K', 'K-1', 'K 1', 'K(x)', 'x', 'y', 'z', 'e', 'i', 'pi', 'Pi',
+    'Intersect', 'intersect', 'Sum', 'FitGrowth', 'Funksjon', 'Linje', 'RegEksp', 'sin', 'sqrt', 'ln', 'abs', 'høyde']) {
+    assert.equal(validateFunctionName(n), msg, JSON.stringify(n));
+  }
+});
+
+test('formatFixed keeps exactly d decimals with a decimal comma', () => {
+  assert.equal(formatFixed(0.99812, 4), '0,9981');
+  assert.equal(formatFixed(0.998, 4), '0,9980');
+  assert.equal(formatFixed(1, 4), '1,0000');
+  assert.equal(formatFixed(0.99995, 4), '1,0000');
+  assert.equal(formatFixed(-0.25, 2), '-0,25');
+  assert.equal(formatFixed(3, 0), '3');
 });

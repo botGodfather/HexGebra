@@ -1,4 +1,5 @@
 // Norwegian number and input formatting. Pure logic, no DOM or Electron.
+import { GGB_COMMAND_NAMES } from './ggbCommands.js';
 
 const FUNCTION_BASE_NAMES = ['f', 'g', 'h', 'p', 'q', 'r', 's', 't'];
 
@@ -135,4 +136,33 @@ export function parsePastedTableDetailed(text) {
     else if (rows.length > 0 || t.some(isNum)) skipped.push(t.lineNo);
   }
   return { rows, skipped };
+}
+
+// A number with exactly `decimals` places (trailing zeros kept) and a decimal comma, e.g. R² 0,9980.
+export function formatFixed(n, decimals) {
+  const s = formatNumber(n, decimals);
+  if (decimals <= 0 || !Number.isFinite(n)) return s;
+  const [int, frac = ''] = s.split(',');
+  return `${int},${frac.padEnd(decimals, '0')}`;
+}
+
+export const INVALID_NAME = 'Ugyldig navn. Bruk f.eks. K eller K_1.';
+const NAME_PATTERN = /^[A-Za-zÆØÅæøå][A-Za-z0-9ÆØÅæøå_]*$/;
+// x, y, z are variables, e and i constants, pi is π. Built-in functions are not commands but can
+// not be redefined either.
+const RESERVED = new Set(['x', 'y', 'z', 'e', 'i', 'pi']);
+const BUILT_IN = ['sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'asin', 'acos', 'atan', 'arcsin', 'arccos', 'arctan',
+  'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh', 'sqrt', 'cbrt', 'nroot', 'abs', 'sgn', 'sign', 'ln', 'log', 'lg',
+  'ld', 'exp', 'floor', 'ceil', 'round', 'random', 'gamma', 'beta', 'erf', 'arg', 'real', 'imaginary', 'conjugate',
+  'fractionalpart', 'psi', 'zeta'];
+const FORBIDDEN = new Set([...GGB_COMMAND_NAMES, ...BUILT_IN].map((n) => n.toLowerCase()));
+
+// A name the student typed for a new function. Returns null if it can be used, else the error text.
+// GeoGebra command names are compared without case (GeoGebra reads commands case-insensitively).
+export function validateFunctionName(name) {
+  const n = String(name);
+  if (!NAME_PATTERN.test(n)) return INVALID_NAME;
+  if (RESERVED.has(n) || n.toLowerCase() === 'pi') return INVALID_NAME;
+  if (FORBIDDEN.has(n.toLowerCase())) return INVALID_NAME;
+  return null;
 }

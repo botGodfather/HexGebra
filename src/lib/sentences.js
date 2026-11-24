@@ -1,7 +1,7 @@
 // Norwegian answer sentences. Each returns { main, examples }.
 // Values the student typed (x, k, a, b, p, start, factor, n, from, to) are echoed exactly with
 // formatExact. Only computed results are rounded to the decimals setting `d`.
-import { formatNumber, formatExact } from './format.js';
+import { formatNumber, formatExact, formatFixed } from './format.js';
 
 const join = (items) =>
   items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} og ${items[items.length - 1]}`;
@@ -106,11 +106,22 @@ const MODEL_INTRO = {
   potens: 'Potensmodellen er',
 };
 
-export function regressionSentence({ expr, name, model, X, Y }) {
+// The model as the object of a sentence ("Jeg valgte den lineære modellen").
+const MODEL_OBJECT = {
+  'lineær': 'den lineære modellen',
+  eksponentiell: 'den eksponentielle modellen',
+  andregrad: 'andregradsmodellen',
+  potens: 'potensmodellen',
+};
+
+// r2 is given when the model was chosen automatically: one sentence says why, with R² to 4 decimals.
+export function regressionSentence({ expr, name, model, X, Y, r2 }) {
   const intro = MODEL_INTRO[model];
   if (!intro) throw new Error(`Ukjent modell: ${model}`);
+  const why = r2 === undefined ? ''
+    : ` Jeg valgte ${MODEL_OBJECT[model]} fordi den passer best med tallene (R² = ${formatFixed(r2, 4)}).`;
   return {
-    main: `Jeg har lagt inn tallene i regnearket i GeoGebra og brukt regresjonsanalyse. ${intro} ${expr}.${name ? hereSentence(name, X, Y) : ''}`,
+    main: `Jeg har lagt inn tallene i regnearket i GeoGebra og brukt regresjonsanalyse. ${intro} ${expr}.${why}${name ? hereSentence(name, X, Y) : ''}`,
     examples: ['Modellen passer godt med tallene i tabellen, fordi punktene ligger nær grafen.'],
   };
 }

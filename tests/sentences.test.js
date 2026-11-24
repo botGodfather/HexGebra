@@ -151,3 +151,17 @@ test('growth sentences with context', () => {
   assert.equal(percentChangeSentence({ from: 200, to: 250, diff: 50, percent: 25, d: 2, Y: 'antall elever' }).main,
     'Endringen i antall elever fra 200 til 250 er 50. Det er en økning på 25 %.');
 });
+test('regression sentence explains an automatic model choice', () => {
+  const open = 'Jeg har lagt inn tallene i regnearket i GeoGebra og brukt regresjonsanalyse. ';
+  assert.equal(regressionSentence({ expr: 'f(x) = 2x + 3', name: 'f', model: 'lineær', r2: 0.99812 }).main,
+    open + 'Den lineære modellen er f(x) = 2x + 3. Jeg valgte den lineære modellen fordi den passer best med tallene (R² = 0,9981).');
+  assert.equal(regressionSentence({ expr: 'E', model: 'eksponentiell', r2: 0.998 }).main,
+    open + 'Den eksponentielle modellen er E. Jeg valgte den eksponentielle modellen fordi den passer best med tallene (R² = 0,9980).');
+  assert.equal(regressionSentence({ expr: 'E', model: 'andregrad', r2: 1 }).main,
+    open + 'Andregradsmodellen er E. Jeg valgte andregradsmodellen fordi den passer best med tallene (R² = 1,0000).');
+  assert.equal(regressionSentence({ expr: 'E', model: 'potens', r2: 0.9 }).main,
+    open + 'Potensmodellen er E. Jeg valgte potensmodellen fordi den passer best med tallene (R² = 0,9000).');
+  // The choice comes right after the model, before the context.
+  assert.equal(regressionSentence({ expr: 'K(x) = 2x + 3', name: 'K', model: 'lineær', r2: 0.99812, X: 'år', Y: 'pris' }).main,
+    open + 'Den lineære modellen er K(x) = 2x + 3. Jeg valgte den lineære modellen fordi den passer best med tallene (R² = 0,9981). Her er x år og K(x) pris.');
+});
