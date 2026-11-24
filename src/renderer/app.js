@@ -3,6 +3,8 @@ import { registerCases, runAll } from './selftest.js';
 import { getDecimals as readDecimals, saveDecimals } from './settings.js';
 import { getTasks } from './tasks.js';
 import * as runTracker from './runTracker.js';
+import './tasks/graph.js';
+import './tasks/graph.selftest.js';
 
 export function getDecimals() { return readDecimals(); }
 
@@ -42,6 +44,7 @@ newBtn.textContent = 'Ny oppgave';
 newBtn.addEventListener('click', () => {
   if (!confirm('Vil du starte en ny oppgave? Alt i GeoGebra blir slettet.')) return;
   newConstruction();
+  setRounding(getDecimals());
   runTracker.reset();
   mountTask();
 });

@@ -22,6 +22,16 @@ test('viewBox adds 10 % padding', () => {
   const v = viewBox(0, 10, [0, 100]);
   near(v.xmin, -1); near(v.xmax, 11); near(v.ymin, -10); near(v.ymax, 110);
 });
+test('viewBox pads a flat graph by 1 each way', () => {
+  const v = viewBox(0, 10, [5, 5, 5]);
+  near(v.ymin, 5 - 1.2); near(v.ymax, 5 + 1.2);
+});
+test('viewBox ignores non-finite ys', () => {
+  const v = viewBox(0, 10, [NaN, 0, Infinity, 100]);
+  near(v.ymin, -10); near(v.ymax, 110);
+  const none = viewBox(0, 10, [NaN, NaN]);
+  near(none.ymin, -1.2); near(none.ymax, 1.2);
+});
 test('regression', () => {
   assert.deepEqual(regressionCells([[0, 12], [1, 15.5]]), ['A1=0', 'B1=12', 'A2=1', 'B2=15.5']);
   assert.equal(regressionList('liste1', 2), 'liste1={(A1, B1), (A2, B2)}');

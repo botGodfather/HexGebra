@@ -71,8 +71,9 @@ export function sentenceBox() {
     const btn = h('button', { type: 'button', className: 'copy', textContent: 'Kopier' });
     let t = null;
     btn.addEventListener('click', async () => {
-      try { await window.hexgebra.copyText(text); } catch (e) { console.error(e); return; }
-      btn.textContent = 'Kopiert!';
+      let copied = true;
+      try { await window.hexgebra.copyText(text); } catch (e) { console.error(e); copied = false; }
+      btn.textContent = copied ? 'Kopiert!' : 'Kunne ikke kopiere';
       clearTimeout(t);
       t = setTimeout(() => { btn.textContent = 'Kopier'; }, 1500);
     });

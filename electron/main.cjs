@@ -81,7 +81,8 @@ function createWindow() {
   if (SELFTEST) {
     // The watchdog starts with the window so the process can never hang.
     const timer = setTimeout(() => selftestFail('timeout after 90 s'), SELFTEST_TIMEOUT_MS);
-    win.webContents.once('did-fail-load', (e, code, desc, url) => {
+    win.webContents.on('did-fail-load', (e, code, desc, url, isMainFrame) => {
+      if (!isMainFrame || code === -3) return;
       clearTimeout(timer);
       selftestFail(`did-fail-load ${code} ${desc} ${url}`);
     });

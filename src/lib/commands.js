@@ -27,8 +27,10 @@ export function zoom(xmin, xmax, ymin, ymax) {
 
 // View box with 10 % padding around [a, b] and the given y-values.
 export function viewBox(a, b, ys) {
-  const ymin = Math.min(...ys);
-  const ymax = Math.max(...ys);
+  const finite = ys.filter(Number.isFinite);
+  let ymin = finite.length ? Math.min(...finite) : -1;
+  let ymax = finite.length ? Math.max(...finite) : 1;
+  if (ymin === ymax) { ymin -= 1; ymax += 1; }
   const px = (b - a) * 0.1;
   const py = (ymax - ymin) * 0.1;
   return { xmin: a - px, xmax: b + px, ymin: ymin - py, ymax: ymax + py };

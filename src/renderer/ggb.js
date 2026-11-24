@@ -33,7 +33,15 @@ function loadScript(src) {
   });
 }
 
-export async function loadGeoGebra(el) {
+let readyPromise = null;
+// Resolves when the applet has loaded (rejects if loading failed). Call after loadGeoGebra().
+export function whenReady() { return readyPromise || Promise.reject(new Error('GeoGebra er ikke lastet')); }
+export function loadGeoGebra(el) {
+  readyPromise = loadGeoGebraInner(el);
+  return readyPromise;
+}
+
+async function loadGeoGebraInner(el) {
   container = el;
   if (typeof GGBApplet === 'undefined') {
     try {
@@ -95,3 +103,6 @@ export function getBase64() { return getApplet().getBase64(); }
 export function setBase64(b64) {
   return new Promise((resolve) => { getApplet().setBase64(b64, () => resolve()); });
 }
+// Sets the visible graphics area. Used instead of the ZoomIn command, which creates no object
+// and so makes evalCommand report false.
+export function setView(xmin, xmax, ymin, ymax) { getApplet().setCoordSystem(xmin, xmax, ymin, ymax); }

@@ -7,7 +7,9 @@ const owned = new Map();  // formId -> function name
 // Delete every non-function label recorded for formId. The owned function is kept
 // so that a rerun redefines it in place and dependents elsewhere keep working.
 export function begin(formId) {
+  const keep = owned.get(formId);
   for (const l of labels.get(formId) || []) {
+    if (l === keep) continue;
     try { if (ggb.exists(l)) ggb.del(l); } catch { /* already gone */ }
   }
   labels.set(formId, []);
