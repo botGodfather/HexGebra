@@ -1,6 +1,6 @@
 {
   "name": "hexgebra",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "HexGebra - offline GeoGebra Classic with exam-task sidebar",
   "private": true,
   "type": "module",
