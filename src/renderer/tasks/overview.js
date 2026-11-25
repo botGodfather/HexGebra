@@ -16,7 +16,7 @@ import { parseNumber } from '../../lib/format.js';
 import { overviewCells, bestRows, columnLetter, formulaError } from '../../lib/overview.js';
 import { pointList, viewBox } from '../../lib/commands.js';
 import { overviewSentence } from '../../lib/sentences.js';
-import { freeLabel, FN_ID } from './graph.js';
+import { freeLabel, FN_ID } from './shared.js';
 import { SHEET_NOT_REPLACED } from './modelCheck.js';
 
 export const ID = 'oversikt';
@@ -116,10 +116,8 @@ registerQuestion({
       return { start, step, n, columns, marked: marked < 0 ? 0 : marked, mode };
     }
 
-    const q = {
-      lastBest: null,
+    return {
       async run() {
-        q.lastBest = null;
         const err = env.err;
         const r = read();
         if (r.error) { err.show(r.error); return false; }
@@ -175,8 +173,10 @@ registerQuestion({
           return false;
         }
         await settle();
+        // The table (headers and rows) under the algebra view, the graph large.
+        try { await ggb.compactTableLayout(r.n + 1, r.columns.length + 1); } catch (e) { console.error(e); }
         if (out.best.length) scrollSpreadsheetToRow(rows[out.best[out.best.length - 1]]); else scrollSpreadsheetToA1();
-        q.lastBest = out.best.map((i) => ({ row: rows[i], x: out.xs[i], value: out.values[i] }));
+        env.record({ best: out.best.map((i) => ({ row: rows[i], x: out.xs[i], value: out.values[i] })) });
         const heading = r.columns[r.marked].heading;
         env.show(r.mode === 'ingen'
           ? overviewSentence({ heading, xName: xn, mode: 'ingen', start: r.start.shown, end: out.xs[out.xs.length - 1], step: r.step.shown, d })
@@ -184,6 +184,5 @@ registerQuestion({
         return true;
       },
     };
-    return q;
   },
 });

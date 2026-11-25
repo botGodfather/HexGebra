@@ -1,16 +1,19 @@
 // The sidebar below the header: "1 · Funksjonen fra oppgaven", "2 · Hva spør oppgaven om?" (one card
-// per question, exactly one selected), the "Gjør det i GeoGebra" button, the error line and the answer
-// sentences. Fields keep their values while the app runs: switching cards only shows and hides them.
+// per question in groups, exactly one selected) and the run area that stays at the bottom: the
+// "Gjør det i GeoGebra" button, the error line and the answer sentences. Fields keep their values
+// while the app runs: switching cards only shows and hides them.
 import * as ggb from './ggb.js';
 import { h, errorLine, sentenceBox } from './ui.js';
-import { getQuestions } from './tasks.js';
+import { getQuestions, groupOf } from './tasks.js';
 import { createFunctionSection } from './functionSection.js';
+import { QUESTION_ICONS, icon } from './icons.js';
 
 export const RUN_LABEL = 'Gjør det i GeoGebra';
 export const SOMETHING_WRONG = 'Noe gikk galt. Prøv igjen.';
 export const NOTHING_DONE = 'Ingenting ble endret i GeoGebra. Sjekk feltene og prøv igjen.';
 
-export function createPanel(host, { prefix = 'hx', selected } = {}) {
+// onDone: called after a run started with the button succeeds (the app shows the Ferdig window).
+export function createPanel(host, { prefix = 'hx', selected, onDone = null } = {}) {
   const fn = createFunctionSection(prefix);
   const err = errorLine();
   const sentences = sentenceBox();
@@ -25,6 +28,7 @@ export function createPanel(host, { prefix = 'hx', selected } = {}) {
   cards.setAttribute('aria-label', 'Hva spør oppgaven om?');
   const results = new Map(); // question id -> { s: last sentence object, names, stamp }
   const instances = new Map(); // question id -> { run, ... }
+  const facts = new Map(); // question id -> what its last run found (env.record)
   const cardOf = new Map();
 
   const panel = {
@@ -37,11 +41,27 @@ export function createPanel(host, { prefix = 'hx', selected } = {}) {
     run,
     clearSentences,
     question: (id) => instances.get(id),
+    // What question id's last run found (env.record), or undefined; read by the selftests.
+    result: (id) => facts.get(id),
+    // The wizard (wizard.js) shows the same fields step by step: the questions, the card body (the
+    // question's own fields) and the remembered answer of a question.
+    err,
+    questions,
+    body: (id) => cardOf.get(id)?.body,
+    answer: (id) => remembered(id),
   };
 
+  let group = '';
+
   for (const q of questions) {
-    const head = h('button', { type: 'button', className: 'card-head', role: 'radio' },
+    if (groupOf(q.n) !== group) {
+      group = groupOf(q.n);
+      cards.append(h('div', { className: 'card-group', textContent: group }));
+    }
+    // The example is shown on the selected card only; the others have it as a tooltip.
+    const head = h('button', { type: 'button', className: 'card-head', role: 'radio', title: q.example },
       h('span', { className: 'badge', textContent: String(q.n) }),
+      icon(QUESTION_ICONS[q.id] || '', 'icon card-icon'),
       h('span', { className: 'card-text' },
         h('span', { className: 'card-title', textContent: q.title }),
         h('span', { className: 'card-example', textContent: `«${q.example}»` })));
@@ -61,6 +81,8 @@ export function createPanel(host, { prefix = 'hx', selected } = {}) {
         if (panel.selected === q.id) sentences.show(s);
       },
       clearSentence() { results.delete(q.id); if (panel.selected === q.id) sentences.clear(); },
+      // What the run found (e.g. { xs, outside }), kept until the question's next run.
+      record(data) { facts.set(q.id, data); },
       // Runs job like "Gjør det i GeoGebra" does (one job at a time, errors caught); btn is disabled
       // while any job runs. Returns the job's promise (false if another job was running).
       exclusive(job) { return panel.running ? Promise.resolve(false) : exclusive(job); },
@@ -72,10 +94,11 @@ export function createPanel(host, { prefix = 'hx', selected } = {}) {
   }
 
   const qSection = h('section', { className: 'q-section' }, h('h2', { textContent: '2 · Hva spør oppgaven om?' }), cards);
-  // The error line sits in the sticky run area under the button, so it is always in view: below the
-  // cards it was often scrolled out of sight, and a refused run looked like nothing happened.
-  const runArea = h('div', { className: 'run-area' }, runBtn, err.el);
-  panel.el = h('div', { className: 'panel' }, fn.el, qSection, runArea, sentences.el);
+  // The error line and the sentences sit in the sticky run area under the button, so they are always
+  // in view: below the cards they were often scrolled out of sight, and a refused run looked like
+  // nothing happened.
+  const runArea = h('div', { className: 'run-area' }, runBtn, err.el, sentences.el);
+  panel.el = h('div', { className: 'panel' }, fn.el, qSection, runArea);
   host.append(panel.el);
 
   // What the answer depended on: section 1's inputs and the GeoGebra state of the named functions.
@@ -151,6 +174,7 @@ export function createPanel(host, { prefix = 'hx', selected } = {}) {
     const inst = instances.get(id);
     let mode = null;
     try { mode = ggb.getMode(); } catch { /* applet not ready */ }
+    facts.delete(id);
     const job = exclusive(() => inst.run());
     panel.lastRun = (async () => {
       const ok = await job;
@@ -158,7 +182,8 @@ export function createPanel(host, { prefix = 'hx', selected } = {}) {
       if (!ok && err.el.hidden) err.show(NOTHING_DONE);
       // A run that changed the tool (e.g. the perspective switch for regression) ends in Flytt.
       try { if (mode !== null && ggb.getMode() !== mode) ggb.setMode(0); } catch { /* ignore */ }
-      if (ok) sentences.el.scrollIntoView?.({ block: 'nearest' });
+      // The algebra view shows its entries whole (not "f(x) = −0.5x² + 12x + 20,").
+      if (ok) { try { await ggb.fitAlgebraWidth(); } catch (e) { console.error(e); } }
       return ok;
     })();
     return panel.lastRun;
@@ -170,7 +195,7 @@ export function createPanel(host, { prefix = 'hx', selected } = {}) {
     sentences.clear();
   }
 
-  runBtn.addEventListener('click', () => { run(); });
+  runBtn.addEventListener('click', async () => { if ((await run()) && onDone) onDone(); });
 
   select(selected && cardOf.has(selected) ? selected : questions[0].id);
   return panel;

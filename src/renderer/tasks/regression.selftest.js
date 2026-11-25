@@ -1,4 +1,4 @@
-// Selftests for question 10 "Finn modell fra tabell (regresjon)", driven through the sidebar panel.
+// Selftests for question 10 "Regresjonsanalyse (finn modell fra tabell)", driven through the sidebar panel.
 // form.run() clicks "Gjør det i GeoGebra" with the regression card selected.
 import { registerCases } from '../selftest.js';
 import * as ggb from '../ggb.js';
@@ -14,7 +14,7 @@ async function setup() {
   return { host: t.host, form, t, done: t.done };
 }
 
-const sentence = (host) => host.querySelector('.panel > .sentences p')?.textContent || '';
+const sentence = (host) => host.querySelector('.panel .sentences p')?.textContent || '';
 const errorText = (host) => host.querySelector('.panel .error-line').textContent;
 
 // The graph questions in the same panel as the regression.
@@ -34,7 +34,124 @@ function near(actual, expected, tol, what) {
   if (!(Math.abs(actual - expected) <= tol)) throw new Error(`${what}: expected ${expected}, got ${actual}`);
 }
 
+
+// The graphics view's box, read from GeoGebra's XML (coordSystem and size of the first view).
+function viewBoxNow() {
+  const doc = new DOMParser().parseFromString(ggb.getApplet().getXML(), 'text/xml');
+  const view = doc.querySelector('euclidianView');
+  const cs = view.querySelector('coordSystem');
+  const size = view.querySelector('size');
+  const n = (el, k) => Number(el.getAttribute(k));
+  const w = n(size, 'width');
+  const h = n(size, 'height');
+  return {
+    xmin: -n(cs, 'xZero') / n(cs, 'scale'),
+    xmax: (w - n(cs, 'xZero')) / n(cs, 'scale'),
+    ymin: -(h - n(cs, 'yZero')) / n(cs, 'yscale'),
+    ymax: n(cs, 'yZero') / n(cs, 'yscale'),
+  };
+}
+
 registerCases('regression', [
+  {
+    name: 'automatic model: points that only rise are not andregrad (tilbakemelding 11: 29, 64, 183, 298, 819)',
+    async run() {
+      const t = await setup();
+      try {
+        t.form.setRows([[2, 29], [4, 64], [6, 183], [10, 298], [15, 819]]);
+        if (!(await t.form.run())) throw new Error('run failed: ' + errorText(t.host));
+        const r2 = t.host.querySelector('.r2-line').textContent;
+        if (r2.includes('andregrad') || !r2.endsWith('→ valgt: potens')) throw new Error('R² line: ' + r2);
+        if (!sentence(t.host).includes('Jeg valgte en potensmodell fordi')) throw new Error('sentence: ' + sentence(t.host));
+        // Points that rise and fall: andregrad is tried and chosen.
+        t.form.setRows([[0, 20], [6, 74], [12, 92], [18, 74], [24, 20]]);
+        if (!(await t.form.run())) throw new Error('second run failed: ' + errorText(t.host));
+        if (!t.host.querySelector('.r2-line').textContent.endsWith('→ valgt: andregrad')) throw new Error('R² line: ' + t.host.querySelector('.r2-line').textContent);
+        if (!sentence(t.host).includes('stiger og synker')) throw new Error('sentence: ' + sentence(t.host));
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'the spreadsheet is only as tall as the table, under the whole algebra entries; the cells are not listed (tilbakemelding 10)',
+    async run() {
+      const t = await setup();
+      try {
+        t.form.setRows([[0, 27.8], [1, 33.4], [2, 40], [3, 48]]);
+        t.form.setModel('eksponentiell');
+        if (!(await t.form.run())) throw new Error('run failed: ' + errorText(t.host));
+        const ggbEl = document.getElementById('ggb');
+        const sheet = ggbEl.querySelector('.spreadsheetPanel').getBoundingClientRect();
+        const av = ggbEl.querySelector('.algebraPanel').getBoundingClientRect();
+        // Header, 4 rows and the scrollbar: about 146 px; below the algebra view, left of the graph.
+        if (Math.abs(sheet.height - 146) > 14) throw new Error('spreadsheet height ' + sheet.height);
+        if (!(sheet.top > av.top && Math.abs(sheet.left - av.left) < 2)) throw new Error('spreadsheet not under the algebra view');
+        const cut = [...ggbEl.querySelectorAll('.algebraPanel canvas')].filter((c) => c.getBoundingClientRect().right > av.right + 1);
+        // An entry may only be cut when the left column is at its limit (45 % of GeoGebra's width).
+        if (cut.length && av.width < ggbEl.clientWidth * 0.44) throw new Error(`algebra entries cut at width ${av.width}`);
+        const listed = [...ggbEl.querySelectorAll('.algebraPanel .avItem')].map((e) => e.textContent).join(' ');
+        if (/A1\s*=/.test(listed)) throw new Error('cells listed in the algebra view');
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'the model view shows the points and the axes near the data, the y-axis at the edge for years',
+    async run() {
+      const t = await setup();
+      try {
+        t.form.setRows([[1, 210], [2, 228], [4, 262], [6, 300]]);
+        t.form.setModel('lineær');
+        if (!(await t.form.run())) throw new Error('run failed: ' + t.host.querySelector('.error-line').textContent);
+        let v = viewBoxNow();
+        if (!(v.xmin < 0 && v.xmax > 6 && v.ymin < 0 && v.ymax > 300)) throw new Error('view: ' + JSON.stringify(v));
+        let edge = ggb.axesAtEdge();
+        if (edge.x || edge.y) throw new Error('axes at the edge: ' + JSON.stringify(edge));
+        // Years with "Regn x fra 2010" unticked: no x = 0 in the picture, so the y-axis is drawn at the edge.
+        t.form.setRows([[2010, 5], [2014, 7.5], [2018, 10.2], [2022, 12.4]]);
+        t.form.setShift(false);
+        if (!(await t.form.run())) throw new Error('years failed: ' + t.host.querySelector('.error-line').textContent);
+        v = viewBoxNow();
+        if (!(v.xmin > 2000 && v.xmin < 2010 && v.xmax > 2022 && v.xmax < 2035 && v.ymin < 0 && v.ymax > 12.4)) throw new Error('years view: ' + JSON.stringify(v));
+        edge = ggb.axesAtEdge();
+        if (!edge.y || edge.x) throw new Error('years axes: ' + JSON.stringify(edge));
+        if (!ggb.isFunction('f')) throw new Error('model lost');
+      } finally { t.done(); }
+    },
+  },
+  {
+    name: 'years: x is counted from the first year (ticked at first), unticked as in GeoGebra with a note',
+    async run() {
+      const t = await setup();
+      try {
+        const row = () => t.host.querySelector('[data-field="shift"]').closest('label');
+        t.form.setRows([[1, 5], [2, 7]]);
+        if (!row().hidden) throw new Error('"Regn x fra" shown for x near 0');
+        t.form.setRows([[2010, 5], [2014, 7.5], [2018, 10.2], [2022, 12.4]]);
+        if (row().hidden || !row().textContent.includes('Regn x fra 2010')) throw new Error('row: ' + row().textContent);
+        if (!t.t.field('shift').checked) throw new Error('not ticked at first');
+        t.t.set('X', 'år');
+        t.t.set('Y', 'millioner');
+        t.form.setModel('eksponentiell');
+        if (!(await t.form.run())) throw new Error('run failed: ' + errorText(t.host));
+        if (ggb.value('A1') !== 0 || ggb.value('A4') !== 12) throw new Error(`cells: ${ggb.value('A1')}, ${ggb.value('A4')}`);
+        const s = sentence(t.host);
+        if (!/f\(x\) = 5,\d+ · 1,0\d+\^x/.test(s)) throw new Error('model: ' + s);
+        if (!s.endsWith('Her er x antall år etter 2010 og f(x) millioner.')) throw new Error('sentence: ' + s);
+        const v = viewBoxNow();
+        if (!(v.xmin < 0 && v.xmax > 12 && v.xmax < 20)) throw new Error('view: ' + JSON.stringify(v));
+        // Unticked: the years go in as they are, and the tiny start value is explained.
+        t.form.setShift(false);
+        if (!(await t.form.run())) throw new Error('unticked run failed: ' + errorText(t.host));
+        if (ggb.value('A1') !== 2010) throw new Error('A1: ' + ggb.value('A1'));
+        if (sentence(t.host).includes('etter 2010')) throw new Error('unticked sentence: ' + sentence(t.host));
+        if (!errorText(t.host).includes('Kryss av for «Regn x fra 2010»')) throw new Error('no note: ' + errorText(t.host));
+        // Power model: x = 0 after counting from 2010, so it asks to untick.
+        t.form.setShift(true);
+        t.form.setModel('potens');
+        if (await t.form.run()) throw new Error('power with x = 0 accepted');
+        if (!errorText(t.host).includes('Fjern krysset')) throw new Error('power message: ' + errorText(t.host));
+      } finally { t.done(); }
+    },
+  },
   {
     name: 'linear fit',
     async run() {
@@ -293,7 +410,7 @@ registerCases('regression', [
         if (r2.includes('potens')) throw new Error('potens fitted although x = 0: ' + r2);
         if (JSON.stringify(ggb.functionNames()) !== '["f"]') throw new Error('functions: ' + ggb.functionNames());
         near(ggb.value('f(1)') / ggb.value('f(0)'), 1.5, 1e-6, 'growth factor');
-        if (!sentence(t.host).includes('Den eksponentielle modellen er f(x) = 100 · 1,5^x. Jeg valgte den eksponentielle modellen fordi den passer best med tallene (R² = 1,0000).')) {
+        if (!sentence(t.host).includes('Den eksponentielle modellen er f(x) = 100 · 1,5^x. Jeg valgte en eksponentiell modell fordi verdiene endrer seg med omtrent samme prosent for hvert steg.')) {
           throw new Error('sentence: ' + sentence(t.host));
         }
       } finally { t.done(); }
@@ -307,9 +424,10 @@ registerCases('regression', [
         t.form.setRows([[1, 5.1], [2, 6.9], [3, 9.2], [4, 10.8], [5, 13.1], [6, 14.9]]);
         if (!(await t.form.run())) throw new Error('run failed: ' + errorText(t.host));
         const r2 = t.host.querySelector('.r2-line').textContent;
-        if (!r2.endsWith('→ valgt: lineær') || !r2.includes('andregrad 0,99') || !r2.includes('potens 0,')) throw new Error('R² line: ' + r2);
+        // Linear points do not turn, so andregrad is not tried (tilbakemelding 11).
+        if (!r2.endsWith('→ valgt: lineær') || r2.includes('andregrad') || !r2.includes('potens 0,')) throw new Error('R² line: ' + r2);
         if (JSON.stringify(ggb.functionNames()) !== '["f"]') throw new Error('functions: ' + ggb.functionNames());
-        if (!sentence(t.host).includes('Jeg valgte den lineære modellen fordi den passer best med tallene (R² = 0,99')) throw new Error('sentence: ' + sentence(t.host));
+        if (!sentence(t.host).includes('Jeg valgte en lineær modell fordi punktene ligger omtrent på en rett linje.') || sentence(t.host).includes('R²')) throw new Error('sentence: ' + sentence(t.host));
         if (ggb.getApplet().getAllObjectNames().some((n) => /^hexTrial/.test(n))) throw new Error('trial fits left: ' + ggb.getApplet().getAllObjectNames());
         // A chosen model is not explained, and the R² line goes away.
         t.form.setModel('andregrad');
@@ -336,20 +454,24 @@ registerCases('regression', [
     },
   },
   {
-    name: 'section 1 is greyed for the regression, except the name and axis-name fields',
+    name: 'section 1 hides all but the name and axis-name fields for the regression',
     async run() {
       const t = await setup();
       try {
         const fs = t.host.querySelector('[data-section="function"]');
         for (const k of ['fn', 'a', 'b']) if (!t.t.field(k).disabled) throw new Error(k + ' enabled');
         for (const k of ['name', 'X', 'Y']) if (t.t.field(k).disabled) throw new Error(k + ' disabled');
+        // Fields not in use are hidden, not only greyed (the selftest host is off-screen, so hidden is checked by closest).
+        const hidden = (k) => !!t.t.field(k).closest('[hidden]');
+        for (const k of ['fn', 'a', 'b']) if (!hidden(k)) throw new Error(k + ' still shown');
+        for (const k of ['name', 'X', 'Y']) if (hidden(k)) throw new Error(k + ' hidden');
         const note = fs.querySelector('.inactive-note');
         if (note.hidden || note.textContent !== 'Bare navn og aksenavn brukes for dette spørsmålet') throw new Error('note: ' + note.textContent);
         t.t.pick('vekst');
         if (note.hidden || note.textContent !== 'Ikke i bruk for dette spørsmålet') throw new Error('note for vekst: ' + note.textContent);
-        for (const k of ['fn', 'name', 'X']) if (!t.t.field(k).disabled) throw new Error(k + ' enabled for vekst');
+        for (const k of ['fn', 'name', 'X']) if (!t.t.field(k).disabled || !hidden(k)) throw new Error(k + ' enabled or shown for vekst');
         t.t.pick('tegn');
-        for (const k of ['fn', 'name', 'a', 'X']) if (t.t.field(k).disabled) throw new Error(k + ' disabled for tegn');
+        for (const k of ['fn', 'name', 'a', 'X']) if (t.t.field(k).disabled || hidden(k)) throw new Error(k + ' disabled or hidden for tegn');
         if (!note.hidden) throw new Error('note shown for tegn');
       } finally { t.done(); }
     },
@@ -365,7 +487,7 @@ registerCases('regression', [
         const r2 = t.host.querySelector('.r2-line').textContent;
         if (!r2.endsWith('→ valgt: lineær')) throw new Error('R² line: ' + r2);
         const s = sentence(t.host);
-        if (!s.includes('Jeg valgte den lineære modellen fordi den er enklest og passer nesten like godt som den beste (R² = 0,99')) throw new Error('sentence: ' + s);
+        if (!s.includes('Jeg valgte en lineær modell fordi punktene ligger omtrent på en rett linje.') || !t.host.querySelector('.panel .sentences').textContent.includes('R² = 0,99')) throw new Error('sentence: ' + s);
       } finally { t.done(); }
     },
   },
@@ -447,7 +569,7 @@ registerCases('regression', [
     },
   },
   {
-    name: 'regression window: 15 and 40 rows, one job at a time, stale answer dropped (round 3 review)',
+    name: 'regression window: 15 and 40 rows, one job at a time, the answer kept for the same table and dropped for another',
     async run() {
       const t = await setup();
       const q = t.t.question('regresjon');
@@ -468,14 +590,16 @@ registerCases('regression', [
         if (winBtn.disabled || runBtn.disabled) throw new Error('buttons still disabled');
         let s = ggb.dataAnalysisState();
         if (s.ranges.join(',') !== 'A1:A15,B1:B15' || s.regression !== 'LINEAR') throw new Error('15 rows: ' + JSON.stringify(s));
-        // The cells were rewritten: the answer from "Gjør det i GeoGebra" is not shown again.
+        // The same table and model: the window only shows the method, the answer stays (tilbakemelding 11).
+        if (!sentence(t.host)) throw new Error('answer dropped for the same table');
+        // More rows than the spreadsheet shows: scrolled into view while dragging. Another table: the
+        // answer from "Gjør det i GeoGebra" is stale and is not shown again.
+        t.form.setRows(rows(40));
+        if (!(await t.form.showWindow())) throw new Error('40 rows failed: ' + errorText(t.host));
         if (sentence(t.host)) throw new Error('stale sentence shown: ' + sentence(t.host));
         t.t.pick('tegn');
         t.t.pick('regresjon');
         if (sentence(t.host)) throw new Error('stale sentence remembered: ' + sentence(t.host));
-        // More rows than the spreadsheet shows: scrolled into view while dragging.
-        t.form.setRows(rows(40));
-        if (!(await t.form.showWindow())) throw new Error('40 rows failed: ' + errorText(t.host));
         s = ggb.dataAnalysisState();
         if (s.ranges.join(',') !== 'A1:A40,B1:B40') throw new Error('40 rows: ' + JSON.stringify(s));
         // The grid is measured on the spreadsheet canvas (it is visible again after the next run).

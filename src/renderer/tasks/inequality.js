@@ -13,8 +13,8 @@ import { defineFunction, horizontalLine, intersect } from '../../lib/commands.js
 import { OPERATORS, solveInequality } from '../../lib/inequality.js';
 import { inequalitySentence } from '../../lib/sentences.js';
 import {
-  runFunctionQuestion, viewFunctions, freeLabel, mathNumber, sameFunction, SAME_FUNCTION, K_NOT_NUMBER,
-} from './graph.js';
+  runFunctionQuestion, viewFunctions, freeLabel, intersectPoints, mathNumber, sameFunction, SAME_FUNCTION, K_NOT_NUMBER,
+} from './shared.js';
 
 export const IK_LABEL = 'verdi';
 export const IK_HINT = 'Et tall, f.eks. 0, eller et uttrykk med x. Selve funksjonen skriver du øverst.';
@@ -37,6 +37,7 @@ registerQuestion({
   n: 4,
   title: 'Når er f(x) over/under …?',
   example: 'Hvor mange døgn var temperaturen over 0 °C?',
+  owners: { ulikhet: 'g i spørsmål 4' },
   create(body, env) {
     const opSel = h('select', { id: `${env.prefix}-op` });
     opSel.dataset.field = 'iop';
@@ -46,8 +47,7 @@ registerQuestion({
     kField.el.append(h('div', { className: 'hint', textContent: IK_HINT }));
     body.append(opField, kField.el);
 
-    const q = {
-      lastResult: null,
+    return {
       run: () => runFunctionQuestion(env, 'ulikhet', {
         interval: true,
         // Like question 3: a number (or number expression) k, or an expression with x, which becomes
@@ -64,7 +64,6 @@ registerQuestion({
         },
         act({ name, fn, p, d, created }) {
           const { a, b, lo, hi } = fn.domain;
-          q.lastResult = null;
           let g = runTracker.ownedFunction('ulikhet');
           let other;
           let diffAt;
@@ -95,12 +94,7 @@ registerQuestion({
             right = `${g}(x)`;
             example = `Jeg har tegnet ${g}(x) = ${p.shown} og funnet skjæringspunktene med grafen til ${name} i GeoGebra. Mellom skjæringspunktene har jeg sett hvilken graf som ligger øverst.`;
           }
-          const xs = [];
-          // Intersect gives an undefined point when there is no crossing: drop those.
-          for (const l of ggb.cmdLabels(intersect(name, other, lo, hi))) {
-            const pt = ggb.xy(l);
-            if (Number.isFinite(pt.x) && Number.isFinite(pt.y)) { xs.push(pt.x); created.push(l); } else ggb.del(l);
-          }
+          const xs = intersectPoints(intersect(name, other, lo, hi), created).map((pt) => pt.x);
           // A touch (f(x) = k without crossing, like x^2 and y = 0) is not always found by Intersect:
           // it is an extremum of f(x) - k with the value 0. Those points are looked for and deleted again.
           const diffExpr = p.expr === undefined ? `${name}(x) - (${ggbNumber(p.k)})` : `${name}(x) - ${g}(x)`;
@@ -112,14 +106,13 @@ registerQuestion({
             try { if (api.exists(l)) api.deleteObject(l); } catch { /* ignore */ }
           }
           const r = solveInequality({ lo, hi, crossings: xs, diffAt, op: p.op });
-          q.lastResult = r;
+          env.record({ result: r });
           return {
             names,
-            sentence: inequalitySentence({ left: `${name}(x)`, right, op: p.op, ...r, lo, hi, d, X: fn.X, Y: fn.Y, example }),
+            sentence: inequalitySentence({ left: `${name}(x)`, right, op: p.op, ...r, lo, hi, d, X: fn.X, Y: fn.Y, example, defaultRange: fn.domain.isDefault }),
           };
         },
       }),
     };
-    return q;
   },
 });

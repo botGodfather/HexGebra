@@ -8,22 +8,24 @@ registerCases('growth', [
     name: 'growth value after',
     run: () => withPanel(async (t) => {
       if (!(await t.run('vekst', { start: '300', factor: '1,04', n: '5' }))) throw new Error('run failed: ' + t.error());
-      if (t.sentence() !== 'Etter 5 perioder er verdien 300 · 1,04^5 = 365.') throw new Error('sentence: ' + t.sentence());
+      if (!t.sentence().endsWith('Etter 5 perioder er verdien 300 · 1,04^5 = 365.')) throw new Error('sentence: ' + t.sentence());
     }),
   },
   {
     name: 'growth factor 2,5 % is 1,025, not 1,03, and feeds the value (C1)',
     run: () => withPanel(async (t) => {
       if (!(await t.run('vekst', { pct: '2,5' }))) throw new Error('factor failed: ' + t.error());
-      if (t.sentence() !== 'En økning på 2,5 % gir vekstfaktoren 1 + 2,5/100 = 1,025.') throw new Error('sentence: ' + t.sentence());
+      if (!t.sentence().endsWith('En økning på 2,5 % gir vekstfaktoren 1 + 2,5/100 = 1,025.')) throw new Error('sentence: ' + t.sentence());
       if (t.field('factor').value !== '1,025') throw new Error('factor field not filled exactly');
       t.fill({ start: '300', n: '5' });
       if (!(await t.click())) throw new Error('value failed: ' + t.error());
-      if (JSON.stringify(t.texts().slice(0, 2)) !== JSON.stringify(['En økning på 2,5 % gir vekstfaktoren 1 + 2,5/100 = 1,025.', 'Etter 5 perioder er verdien 300 · 1,025^5 = 339,42.'])) {
+      const [r0, r1] = t.texts();
+      if (r0 !== 'En økning på 2,5 % gir vekstfaktoren 1 + 2,5/100 = 1,025.' || !r1.endsWith('Etter 5 perioder er verdien 300 · 1,025^5 = 339,42.')) {
         throw new Error('rows: ' + JSON.stringify(t.texts()));
       }
       // Review 7: each section's answer has its own Kopier button.
-      if (t.host.querySelectorAll('.panel > .sentences .sentence .copy').length !== 3) throw new Error('copy buttons');
+      const rows = t.host.querySelectorAll('.panel .sentences .sentence');
+      if (rows.length < 4 || t.host.querySelectorAll('.panel .sentences .sentence .copy').length !== rows.length) throw new Error('copy buttons');
       // A factor the student typed is never overwritten by section 1.
       t.set('factor', '1,1');
       if (!(await t.click())) throw new Error('third run failed: ' + t.error());
@@ -50,8 +52,10 @@ registerCases('growth', [
       const ok = await t.run('vekst', { vX: 'antall år etter 2020', vY: 'verdien på kontoen', start: '300', factor: '1,04', n: '5', from: '200', to: '250' });
       if (!ok) throw new Error('run failed: ' + t.error());
       const rows = t.texts();
-      if (rows[0] !== 'Når antall år etter 2020 er 5, er verdien på kontoen 300 · 1,04^5 = 365.') throw new Error('rows: ' + JSON.stringify(rows));
-      if (!rows[1].startsWith('Endringen i verdien på kontoen fra 200 til 250 er 50.')) throw new Error('rows: ' + JSON.stringify(rows));
+      if (!rows[0].endsWith('Når antall år etter 2020 er 5, er verdien på kontoen 300 · 1,04^5 = 365.')) throw new Error('rows: ' + JSON.stringify(rows));
+      if (!rows[1].includes('Endringen i verdien på kontoen fra 200 til 250 er 50.')) throw new Error('rows: ' + JSON.stringify(rows));
+      // More formulations follow, with the calculation and a short answer.
+      if (!rows.includes('Utregning: (250 − 200)/200 · 100 % = 25 %.') || !rows.includes('Svar: Verdien på kontoen blir 365.')) throw new Error('examples: ' + JSON.stringify(rows));
     }),
   },
   {

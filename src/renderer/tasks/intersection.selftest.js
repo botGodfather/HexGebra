@@ -8,7 +8,7 @@ registerCases('intersection', [
     name: 'intersection two points',
     run: () => withPanel(async (t) => {
       if (!(await t.run('skjaering', { fn: 'x^2', g: '2x+3', a: '-5', b: '5' }))) throw new Error('run failed: ' + t.error());
-      const pts = t.question('skjaering').lastPoints;
+      const pts = t.result('skjaering')?.points;
       if (!pts || pts.length !== 2) throw new Error('expected 2 points, got ' + JSON.stringify(pts));
       near(pts[0].x, -1, 1e-6, 'x1'); near(pts[0].y, 1, 1e-6, 'y1');
       near(pts[1].x, 3, 1e-6, 'x2'); near(pts[1].y, 9, 1e-6, 'y2');
@@ -22,12 +22,13 @@ registerCases('intersection', [
     }),
   },
   {
-    name: 'default range and the f from another question',
+    name: 'no range from the task, and the f from another question',
     run: () => withPanel(async (t) => {
       if (!(await t.run('verdi', { fn: 'x^2', x: '2' }))) throw new Error('value run failed');
       if (!(await t.run('skjaering', { g: '4' }))) throw new Error('run failed: ' + t.error());
-      if (t.sentence() !== 'For x fra 0 til 10 er skjæringspunktet mellom f og g (2, 4). Utenfor x fra 0 til 10 er det også skjæringspunkt i (-2, 4).') throw new Error('sentence: ' + t.sentence());
-      if (t.error() !== 'Oppgaven ga ingen start og slutt, så jeg har bare sett på x fra 0 til 10. Det kan finnes flere svar utenfor.') throw new Error('note: ' + t.error());
+      // No range from the task: both intersections in one list, no 0 to 10 and no note (tilbakemelding 6).
+      if (!t.sentence().endsWith('Skjæringspunktene mellom f og g er (-2, 4) og (2, 4).')) throw new Error('sentence: ' + t.sentence());
+      if (t.errorShown()) throw new Error('note: ' + t.error());
       if (!ggb.exists('A')) throw new Error('the value question lost its point');
       if (JSON.stringify(ggb.functionNames().sort()) !== '["f","g"]') throw new Error('functions: ' + ggb.functionNames());
     }),
@@ -37,7 +38,7 @@ registerCases('intersection', [
     run: () => withPanel(async (t) => {
       if (!(await t.run('skjaering', { fn: 'x^2', g: '100', a: '0', b: '20', name: 'K', gname: 'B', X: 'antall', Y: 'kroner' }))) throw new Error('run failed: ' + t.error());
       if (!ggb.isFunction('K') || !ggb.isFunction('B')) throw new Error('functions: ' + ggb.functionNames());
-      if (!t.sentence().startsWith('Skjæringspunktet mellom K og B er (10, 100).')) throw new Error('sentence: ' + t.sentence());
+      if (!t.sentence().includes('Skjæringspunktet mellom K og B er (10, 100).')) throw new Error('sentence: ' + t.sentence());
       const ax = ggb.getAxisLabels();
       if (ax.x !== 'antall' || ax.y !== 'kroner') throw new Error('labels: ' + JSON.stringify(ax));
       const before = ggb.getBase64();

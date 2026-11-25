@@ -16,11 +16,11 @@ import { deviations, negativeRegions } from '../../lib/modelCheck.js';
 import { modelCheckSentences } from '../../lib/sentences.js';
 import {
   runFunctionQuestion, viewFunctions, freeLabel, searchOutside, notDefinedAt,
-} from './graph.js';
+} from './shared.js';
 
 export const ID = 'modell';
 export const SHEET_NOT_REPLACED = 'Ingenting ble endret. Regnearket står som før.';
-const usesCells = (f) => `${f} bruker tallene i regnearket, så tabellen kan ikke skrives der. Skriv modellen inn som et uttrykk i «y = f(x) =».`;
+const usesCells = (f) => `${f} bruker tallene i regnearket, så tabellen kan ikke skrives der. Skriv modellen inn som et uttrykk i «f(x) =».`;
 
 // Zeros of f on [lo, hi] and outside it in -1000..1000, each with f just left and right of it.
 function zerosAround(f, lo, hi) {
@@ -47,19 +47,19 @@ registerQuestion({
       h('div', { className: 'hint', textContent: 'Modellen er funksjonen øverst (skriv f.eks. K for en modell du har laget). Skriv tabellen fra oppgaven her.' }),
       data.table, data.tableBar, data.addBtn, data.pasteField,
     );
-    const q = {
+    return {
       setRows: data.setRows,
       getRows: data.getRows,
       applyPaste: data.applyPaste,
-      lastDev: null,
       async run() {
-        q.lastDev = null;
+        let tableRows = 0;
         const ok = await runFunctionQuestion(env, ID, {
           async prepare() {
             const v = data.validate(2);
             if (v.error) { env.err.show(v.error); return false; }
             const targets = cellsOf(modelCheckCells(v.rows, 'f'));
             if (!(await mayWriteCells(env.err, ID, targets, { notReplaced: SHEET_NOT_REPLACED }))) return false;
+            tableRows = v.rows.length;
             return { rows: v.rows, targets };
           },
           act({ name, p: { rows, targets }, d, created }) {
@@ -84,18 +84,19 @@ registerQuestion({
             created.push(list);
             const negative = negativeRegions(zerosAround(name, dev.xmin, dev.xmax));
             viewFunctions([name], dev.xmin, dev.xmax, { extraYs: rows.map((r) => r[1]) });
-            q.lastDev = dev;
+            env.record({ dev });
             return { sentence: modelCheckSentences({ dev, d, negative }) };
           },
         });
         if (ok) {
           // The pane lays out and scrolls asynchronously after the perspective switch.
           await settle();
+          // The table (headers and rows) under the algebra view, the graph large.
+          try { await ggb.compactTableLayout(tableRows + 1, 4); } catch (e) { console.error(e); }
           scrollSpreadsheetToA1();
         }
         return ok;
       },
     };
-    return q;
   },
 });

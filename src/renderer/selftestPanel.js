@@ -10,6 +10,7 @@ export async function mountPanel({ fresh = true } = {}) {
   await ggb.whenReady();
   if (fresh) {
     ggb.newConstruction();
+    ggb.applyDefaults();
     ggb.setRounding(2);
     runTracker.reset();
   }
@@ -55,15 +56,32 @@ export async function mountPanel({ fresh = true } = {}) {
       return t.click();
     },
     question: (id) => panel.question(id),
-    sentence: () => host.querySelector('.panel > .sentences p')?.textContent || '',
-    sentences: () => host.querySelector('.panel > .sentences').textContent,
-    texts: () => [...host.querySelectorAll('.panel > .sentences .sentence p')].map((p) => p.textContent),
+    // What question id's last run found (env.record).
+    result: (id) => panel.result(id),
+    sentence: () => host.querySelector('.panel .sentences p')?.textContent || '',
+    sentences: () => host.querySelector('.panel .sentences').textContent,
+    texts: () => [...host.querySelectorAll('.panel .sentences .sentence p')].map((p) => p.textContent),
     error: () => host.querySelector('.panel .error-line').textContent,
     errorShown: () => !host.querySelector('.panel .error-line').hidden,
     // Focusing a field in the detached host may scroll the page itself: put it back.
     done: () => { host.remove(); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; },
   };
   return t;
+}
+
+// The graphics view's box, read from GeoGebra's XML (coordSystem and size of the first view).
+export function viewBoxNow() {
+  const doc = new DOMParser().parseFromString(ggb.getApplet().getXML(), 'text/xml');
+  const view = doc.querySelector('euclidianView');
+  const cs = view.querySelector('coordSystem');
+  const size = view.querySelector('size');
+  const n = (el, k) => Number(el.getAttribute(k));
+  return {
+    xmin: -n(cs, 'xZero') / n(cs, 'scale'),
+    xmax: (n(size, 'width') - n(cs, 'xZero')) / n(cs, 'scale'),
+    ymin: -(n(size, 'height') - n(cs, 'yZero')) / n(cs, 'yscale'),
+    ymax: n(cs, 'yZero') / n(cs, 'yscale'),
+  };
 }
 
 export function near(actual, expected, tol, what) {

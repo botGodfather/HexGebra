@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 
 const SELFTEST = process.argv.includes('--selftest');
-const SELFTEST_TIMEOUT_MS = 90000;
+// The watchdog only stops a selftest that hangs; the whole run takes about 90 s now.
+const SELFTEST_TIMEOUT_MS = 240000;
 // A selftest gets its own empty profile, so the student's saved settings (e.g. decimals) and
 // autosave can neither change the results nor be touched by the tests.
 if (SELFTEST) {
@@ -122,7 +123,7 @@ function createWindow() {
   win.loadURL('hexgebra://app/src/index.html');
   if (SELFTEST) {
     // The watchdog starts with the window so the process can never hang.
-    const timer = setTimeout(() => selftestFail('timeout after 90 s'), SELFTEST_TIMEOUT_MS);
+    const timer = setTimeout(() => selftestFail(`timeout after ${SELFTEST_TIMEOUT_MS / 1000} s`), SELFTEST_TIMEOUT_MS);
     win.webContents.on('did-fail-load', (e, code, desc, url, isMainFrame) => {
       if (!isMainFrame || code === -3) return;
       clearTimeout(timer);
@@ -144,7 +145,15 @@ async function atomicWrite(file, text) {
 }
 
 function registerIpc(getWindow) {
-  ipcMain.handle('hexgebra:copyText', (e, text) => { clipboard.writeText(String(text)); });
+  ipcMain.handle('hexgebra:copyText', async (e, text) => { await clipboard.writeText(String(text)); });
+  // Plain text and HTML in one clipboard item (this Electron's clipboard takes ClipboardItems, like
+  // the screenshot): Word pastes the HTML, other programs the text.
+  ipcMain.handle('hexgebra:copyRich', async (e, text, html) => {
+    await clipboard.write([new ClipboardItem({
+      'text/plain': new Blob([String(text)], { type: 'text/plain' }),
+      'text/html': new Blob([String(html)], { type: 'text/html' }),
+    })]);
+  });
   ipcMain.handle('hexgebra:isSelftest', () => SELFTEST);
   ipcMain.handle('hexgebra:captureRect', async (e, rect) => {
     const r = {
@@ -177,6 +186,15 @@ function registerIpc(getWindow) {
       const img = nativeImage.createFromBuffer(Buffer.from(await blob.arrayBuffer()));
       const size = img.getSize();
       return { empty: img.isEmpty(), width: size.width, height: size.height };
+    });
+    // The text and HTML on the clipboard (the selftests check what "Kopier" put there).
+    ipcMain.handle('hexgebra:selftestClipboardTexts', async () => {
+      const out = { text: '', html: '' };
+      for (const item of await clipboard.read()) {
+        if (item.types.includes('text/plain')) out.text = await (await item.getType('text/plain')).text();
+        if (item.types.includes('text/html')) out.html = await (await item.getType('text/html')).text();
+      }
+      return out;
     });
     // Presses the reload/close shortcuts as real key events and reports whether a menu exists.
     ipcMain.handle('hexgebra:selftestPressShortcuts', async () => {

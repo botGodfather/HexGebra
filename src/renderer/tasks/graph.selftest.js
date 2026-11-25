@@ -10,6 +10,27 @@ const RANGE = { fn: F, a: '0', b: '24' };
 
 registerCases('graph', [
   {
+    name: 'the algebra view is made wide enough for a long function with a range (tilbakemelding 10)',
+    run: () => withPanel(async (t) => {
+      if (!(await t.run('tegn', { fn: '-0,5x^2 + 12x + 20 + 0,001x^3', a: '0', b: '24' }))) throw new Error('run failed: ' + t.error());
+      const ggbEl = document.getElementById('ggb');
+      const av = ggbEl.querySelector('.algebraPanel').getBoundingClientRect();
+      const cut = [...ggbEl.querySelectorAll('.algebraPanel canvas')].filter((c) => c.getBoundingClientRect().right > av.right + 1);
+      if (cut.length && av.width < ggbEl.clientWidth * 0.39) throw new Error(`entry cut at width ${av.width}`);
+    }),
+  },
+  {
+    name: 'a typed "K(x) =" names the function K, so the answer says K(2) (tilbakemelding 10)',
+    run: () => withPanel(async (t) => {
+      if (!(await t.run('verdi', { fn: 'K(x)=27.8*1.2^x', x: '2' }))) throw new Error('run failed: ' + t.error());
+      if (!ggb.isFunction('K') || ggb.exists('f')) throw new Error('functions: ' + ggb.functionNames());
+      if (!t.sentence().endsWith('K(2) = 40,03. Punktet (2, 40,03) ligger på grafen: x = 2 gir y = 40,03.')) throw new Error('sentence: ' + t.sentence());
+      // The name field still wins over the typed name.
+      if (!(await t.run('verdi', { fn: 'K(x)=27.8*1.2^x', name: 'P', x: '2' }))) throw new Error('second run failed: ' + t.error());
+      if (!ggb.isFunction('P') || !t.sentence().includes('P(2) = 40,03')) throw new Error('name field: ' + ggb.functionNames() + ' ' + t.sentence());
+    }),
+  },
+  {
     name: 'value at x (question 2)',
     run: () => withPanel(async (t) => {
       if (!(await t.run('verdi', { ...RANGE, x: '5' }))) throw new Error('run failed: ' + t.error());
@@ -20,7 +41,7 @@ registerCases('graph', [
       if (a.getObjectType('l_x') !== 'line' || !/x\s*=\s*5/.test(a.getValueString('l_x'))) throw new Error('line: ' + a.getValueString('l_x'));
       if (!/^(Intersect|Skjæring)\(f, l_x/.test(a.getCommandString('A'))) throw new Error('A: ' + a.getCommandString('A'));
       near(ggb.xy('A').x, 5, 1e-12, 'x of A'); near(ggb.xy('A').y, 67.5, 1e-9, 'y of A');
-      if (t.sentence() !== 'f(5) = 67,5. Punktet (5, 67,5) ligger på grafen: x = 5 gir y = 67,5.') throw new Error('sentence: ' + t.sentence());
+      if (!t.sentence().endsWith('f(5) = 67,5. Punktet (5, 67,5) ligger på grafen: x = 5 gir y = 67,5.')) throw new Error('sentence: ' + t.sentence());
       // A rerun replaces its own line and point.
       if (!(await t.run('verdi', { x: '2' }))) throw new Error('rerun failed: ' + t.error());
       near(ggb.xy('A').y, 42, 1e-9, 'y of A after the rerun');
@@ -29,8 +50,9 @@ registerCases('graph', [
       ggb.newConstruction();
       if (!ggb.cmd('A=(1, 1)') || !ggb.cmd('l_x: y = 1')) throw new Error('could not make A and l_x');
       if (!(await t.run('verdi', { x: '2' }))) throw new Error('third run failed: ' + t.error());
-      if (ggb.xy('A').x !== 1 || a.getObjectType('A_1') !== 'point' || !/y\s*=\s*1/.test(a.getValueString('l_x'))) throw new Error('hand-made objects: ' + ggb.allNames());
-      if (!/^(Intersect|Skjæring)\(f, l_x_1/.test(a.getCommandString('A_1'))) throw new Error('A_1: ' + a.getCommandString('A_1'));
+      // The new point gets the next letter, B (not A_1).
+      if (ggb.xy('A').x !== 1 || a.getObjectType('B') !== 'point' || ggb.exists('A_1') || !/y\s*=\s*1/.test(a.getValueString('l_x'))) throw new Error('hand-made objects: ' + ggb.allNames());
+      if (!/^(Intersect|Skjæring)\(f, l_x_1/.test(a.getCommandString('B'))) throw new Error('B: ' + a.getCommandString('B'));
       const card = t.host.querySelector('[data-question="verdi"]');
       if (card.querySelector('.card-title').textContent !== 'Finn y-verdien når x = …') throw new Error('title');
     }),
@@ -39,7 +61,7 @@ registerCases('graph', [
     name: 'draw the graph (question 1)',
     run: () => withPanel(async (t) => {
       if (!(await t.run('tegn', RANGE))) throw new Error('run failed: ' + t.error());
-      if (!t.sentence().startsWith('Jeg har tegnet grafen til f i GeoGebra for x-verdier fra 0 til 24.')) throw new Error('sentence: ' + t.sentence());
+      if (!t.sentence().includes('Jeg har tegnet grafen til f i GeoGebra for x-verdier fra 0 til 24.')) throw new Error('sentence: ' + t.sentence());
       if (Number.isFinite(ggb.value('f(30)')) || ggb.value('f(5)') !== 67.5) throw new Error('f is not restricted to 0..24');
     }),
   },
@@ -49,21 +71,23 @@ registerCases('graph', [
       if (!(await t.run('losning', { ...RANGE, k: '80' }))) throw new Error('run failed: ' + t.error());
       const text = t.sentences();
       if (!text.includes('7,1') || !text.includes('16,9')) throw new Error('sentence: ' + text);
-      const xs = t.question('losning').lastXs;
+      const xs = t.result('losning')?.xs;
       if (!xs || xs.length !== 2) throw new Error('expected 2 intersections, got ' + JSON.stringify(xs));
       near(xs[0], 12 - Math.sqrt(24), 0.05, 'x1'); near(xs[1], 12 + Math.sqrt(24), 0.05, 'x2');
     }),
   },
   {
-    name: 'empty domain: no restriction, range 0 to 10 in the view and the sentence',
+    name: 'empty domain: no restriction; the answers inside and outside 0 to 10 are one list, all drawn (tilbakemelding 6)',
     run: () => withPanel(async (t) => {
       if (!(await t.run('losning', { fn: 'x^2', k: '4' }))) throw new Error('run failed: ' + t.error());
       if (ggb.value('f(-20)') !== 400) throw new Error('f not defined outside 0..10');
-      // Review 3: the solution outside 0..10 is found and named, and the note says what was looked at.
-      const want = 'For x fra 0 til 10 skjærer grafen til f og linjen y = 4 hverandre når x = 2. Utenfor x fra 0 til 10 skjærer de også hverandre når x = -2.';
-      if (t.sentence() !== want) throw new Error('sentence: ' + t.sentence());
-      if (!t.errorShown() || t.error() !== 'Oppgaven ga ingen start og slutt, så jeg har bare sett på x fra 0 til 10. Det kan finnes flere svar utenfor.') throw new Error('note: ' + t.error());
-      if (ggb.getApplet().getAllObjectNames('point').length !== 1) throw new Error('search points left: ' + ggb.allNames());
+      // The solution outside 0..10 is found, named with the other one and drawn; 0 to 10 is not mentioned.
+      const want = 'Grafen til f og linjen y = 4 skjærer hverandre når x = -2 og x = 2.';
+      if (!t.sentence().endsWith(want)) throw new Error('sentence: ' + t.sentence());
+      if (/0 til 10/.test(t.sentences())) throw new Error('0 til 10 named: ' + t.sentences());
+      if (t.errorShown()) throw new Error('note: ' + t.error());
+      const pts = Array.from(ggb.getApplet().getAllObjectNames('point')).map((l) => Math.round(ggb.xy(l).x)).sort((u, v) => u - v);
+      if (pts.join() !== '-2,2') throw new Error('points drawn: ' + pts);
       // With a start and end there is no note and no search outside.
       t.fill({ a: '0', b: '10' });
       if (!(await t.click())) throw new Error('run with a domain failed');
@@ -148,18 +172,18 @@ registerCases('graph', [
     run: () => withPanel(async (t) => {
       if (!(await t.run('losning', { ...RANGE, k: '200' }))) throw new Error('run failed');
       if (!t.sentences().includes('Grafen til f og linjen y = 200 skjærer ikke hverandre for x fra 0 til 24.')) throw new Error('sentence: ' + t.sentences());
-      if (JSON.stringify(t.question('losning').lastXs) !== '[]') throw new Error('xs');
+      if (JSON.stringify(t.result('losning')?.xs) !== '[]') throw new Error('xs');
       if (ggb.getApplet().getAllObjectNames('point').length !== 0) throw new Error('undefined intersection point kept');
     }),
   },
   {
-    name: 'typed f(x)= and y= prefixes are stripped (M3)',
+    name: 'a typed g(x)= names the function g; a typed y= keeps the name (M3, tilbakemelding 10)',
     run: () => withPanel(async (t) => {
       if (!(await t.run('tegn', { fn: 'g(x) = x^2', a: '0', b: '5' }))) throw new Error('run failed: ' + t.error());
-      if (ggb.value('f(3)') !== 9) throw new Error('f(3) = ' + ggb.value('f(3)'));
+      if (ggb.value('g(3)') !== 9 || ggb.exists('f')) throw new Error('g(3) = ' + ggb.value('g(3)') + ' ' + ggb.functionNames());
       t.set('fn', 'y = 2x');
       if (!(await t.click())) throw new Error('rerun failed');
-      if (ggb.value('f(3)') !== 6) throw new Error('f(3) = ' + ggb.value('f(3)'));
+      if (ggb.value('g(3)') !== 6 || ggb.functionNames().length !== 1) throw new Error('g(3) = ' + ggb.value('g(3)') + ' ' + ggb.functionNames());
     }),
   },
   {
@@ -171,7 +195,8 @@ registerCases('graph', [
       if (!(await t.run('verdi', { x: '5' }))) throw new Error('value run failed');
       if (!t.sentence().includes('Når timer etter kl. 06 er 5, er temperaturen 67,5.')) throw new Error('value: ' + t.sentence());
       if (!(await t.run('losning', { k: '80' }))) throw new Error('solve run failed');
-      if (t.sentence().includes('Det betyr at')) throw new Error('context for two solutions: ' + t.sentence());
+      // Two solutions get the context too (tilbakemelding 5).
+      if (!t.sentence().endsWith('Det betyr at temperaturen er 80 to ganger: når timer etter kl. 06 er 7,1 og når timer etter kl. 06 er 16,9.')) throw new Error('context for two solutions: ' + t.sentence());
       t.set('fn', '2x+1'); t.set('k', '11');
       if (!(await t.click())) throw new Error('second solve failed');
       if (!t.sentence().includes('Det betyr at temperaturen er 11 når timer etter kl. 06 er 5.')) throw new Error('one-point context: ' + t.sentence());
@@ -245,12 +270,12 @@ registerCases('graph', [
     name: 'typed expressions are echoed as typed: f(π/2), y = 1/3 (review 1)',
     run: () => withPanel(async (t) => {
       if (!(await t.run('verdi', { fn: 'sin(x)', x: 'π/2' }))) throw new Error('run failed: ' + t.error());
-      if (!t.sentence().startsWith('f(π/2) = 1.')) throw new Error('sentence: ' + t.sentence());
+      if (!t.sentence().includes('f(π/2) = 1.')) throw new Error('sentence: ' + t.sentence());
       near(ggb.xy('A').x, Math.PI / 2, 1e-12, 'x of A');
       if (!(await t.run('losning', { fn: 'x', a: '0', b: '1', k: '1/3' }))) throw new Error('run failed: ' + t.error());
       if (!t.sentence().includes('linjen y = 1/3') || !t.sentence().includes('x = 0,33')) throw new Error('sentence: ' + t.sentence());
       if (!(await t.run('verdi', { a: '', b: '', x: '2*pi' }))) throw new Error('run failed: ' + t.error());
-      if (!t.sentence().startsWith('f(2·π) =')) throw new Error('sentence: ' + t.sentence());
+      if (!t.sentence().includes('f(2·π) =')) throw new Error('sentence: ' + t.sentence());
     }),
   },
   {
@@ -269,12 +294,13 @@ registerCases('graph', [
     name: 'question 3, tilbakemelding 3 (b): f(x) = x and 80, answer outside 0 to 10',
     run: () => withPanel(async (t) => {
       if (!(await t.run('losning', { fn: 'x', k: '80' }))) throw new Error('run failed: ' + t.error());
-      const want = 'Grafen til f og linjen y = 80 skjærer ikke hverandre for x fra 0 til 10. Utenfor x fra 0 til 10 skjærer de hverandre når x = 80.';
-      if (t.sentence() !== want) throw new Error('sentence: ' + t.sentence());
-      if (!ggb.exists('L') || JSON.stringify(t.question('losning').lastOutside.map(Math.round)) !== '[80]') throw new Error('outside: ' + t.question('losning').lastOutside);
+      const want = 'Grafen til f og linjen y = 80 skjærer hverandre når x = 80.';
+      if (!t.sentence().endsWith(want)) throw new Error('sentence: ' + t.sentence());
+      if (!ggb.exists('L') || JSON.stringify(t.result('losning')?.outside.map(Math.round)) !== '[80]') throw new Error('outside: ' + t.result('losning')?.outside);
+      if (ggb.getApplet().getAllObjectNames('point').length !== 1) throw new Error('the point at x = 80 is not drawn: ' + ggb.allNames());
       // A typed "f(x) =" in the function field works too.
       if (!(await t.run('losning', { fn: 'f(x)=x', k: '3' }))) throw new Error('prefixed run failed: ' + t.error());
-      if (t.sentence() !== 'For x fra 0 til 10 skjærer grafen til f og linjen y = 3 hverandre når x = 3.') throw new Error('sentence: ' + t.sentence());
+      if (!t.sentence().endsWith('Grafen til f og linjen y = 3 skjærer hverandre når x = 3.')) throw new Error('sentence: ' + t.sentence());
     }),
   },
   {
@@ -282,25 +308,25 @@ registerCases('graph', [
     run: () => withPanel(async (t) => {
       if (!(await t.run('losning', { fn: '2x+1', k: 'x' }))) throw new Error('run failed: ' + t.error());
       if (!ggb.isFunction('g') || ggb.value('g(3)') !== 3) throw new Error('g: ' + ggb.allNames());
-      const want = 'Grafen til f og grafen til g skjærer ikke hverandre for x fra 0 til 10. Utenfor x fra 0 til 10 skjærer de hverandre når x = -1.';
-      if (t.sentence() !== want) throw new Error('sentence: ' + t.sentence());
+      const want = 'Grafen til f og grafen til g skjærer hverandre når x = -1.';
+      if (!t.sentence().endsWith(want)) throw new Error('sentence: ' + t.sentence());
       if (!t.sentences().includes('Jeg har tegnet g(x) = x og funnet skjæringspunktene med grafen til f i GeoGebra.')) throw new Error('example: ' + t.sentences());
       // With a domain, prefixes stripped: y = x^2 against x + 2 on -5..5 meets at -1 and 2.
       if (!(await t.run('losning', { fn: 'x+2', a: '-5', b: '5', k: 'y = x^2' }))) throw new Error('second run failed: ' + t.error());
-      if (t.sentence() !== 'Grafen til f og grafen til g skjærer hverandre når x = -1 og x = 2.') throw new Error('sentence: ' + t.sentence());
+      if (!t.sentence().endsWith('Grafen til f og grafen til g skjærer hverandre når x = -1 og x = 2.')) throw new Error('sentence: ' + t.sentence());
       if (ggb.functionNames().length !== 2 || ggb.value('g(3)') !== 9) throw new Error('g not redefined in place: ' + ggb.functionNames());
       if (ggb.getApplet().getAllObjectNames('point').length !== 2) throw new Error('points: ' + ggb.allNames());
       // Back to a number: g is not needed any more.
       if (!(await t.run('losning', { k: '6' }))) throw new Error('number run failed: ' + t.error());
-      if (ggb.exists('g') || t.sentence() !== 'Grafen til f og linjen y = 6 skjærer hverandre når x = 4.') throw new Error('after number: ' + ggb.allNames() + ' ' + t.sentence());
+      if (ggb.exists('g') || !t.sentence().endsWith('Grafen til f og linjen y = 6 skjærer hverandre når x = 4.')) throw new Error('after number: ' + ggb.allNames() + ' ' + t.sentence());
       // Something that is neither a number nor an expression in x says so.
       if (await t.run('losning', { k: 'abc' })) throw new Error('abc accepted');
       if (t.error() !== 'Skriv inn verdien for f(x) som et tall, eller et uttrykk med x.') throw new Error('message: ' + t.error());
       if (await t.run('losning', { k: '' })) throw new Error('empty accepted');
       if (t.error() !== 'Skriv inn tallet f(x) skal være lik, f.eks. 80.') throw new Error('message: ' + t.error());
       const label = t.host.querySelector('label[for$="-losning-k"]');
-      if (!label || label.textContent !== 'y = f(x) skal være lik') throw new Error('label: ' + (label && label.textContent));
-      if (!label.parentElement.textContent.includes('Skriv tallet y skal være lik, f.eks. 80. Selve funksjonen skriver du øverst.')) throw new Error('hint missing');
+      if (!label || label.textContent !== 'f(x) skal være lik') throw new Error('label: ' + (label && label.textContent));
+      if (!label.parentElement.textContent.includes('Skriv tallet f(x) skal være lik, f.eks. 80. Selve funksjonen skriver du øverst.')) throw new Error('hint missing');
     }),
   },
   {

@@ -9,7 +9,7 @@ import {
   parsePastedTable,
   parsePastedTableDetailed,
   formatExact,
-  displayExpression,
+  displayExpression, functionPrefixName,
   stripFunctionPrefix,
   validateFunctionName,
   formatFixed,
@@ -252,4 +252,21 @@ test('formatGrowthBase keeps a growth factor apart from 1', () => {
   assert.equal(formatGrowthBase(1.0201, 4), '1,0201');
   assert.equal(formatGrowthBase(1.00001, 2), '1,00001');
   assert.equal(formatGrowthBase(1.5, 2), '1,5');
+});
+
+test('displayExpression keeps 3 significant digits of a coefficient below 1 (tilbakemelding 7)', () => {
+  assert.equal(displayExpression('f(x) = 0.009657 x³', 2), 'f(x) = 0,00966 x³');
+  assert.equal(displayExpression('f(x) = 0.123456x + 2.5', 2), 'f(x) = 0,123x + 2,5');
+  assert.equal(displayExpression('f(x) = 2.53x + 3.1', 2), 'f(x) = 2,53x + 3,1');
+});
+
+test('a one-term model never loses its coefficient, even with 0 decimals', () => {
+  assert.equal(displayExpression('f(x) = 0.009657 x³', 0), 'f(x) = 0,00966 x³');
+});
+
+test('functionPrefixName reads the name of a typed "K(x) =" (tilbakemelding 10)', () => {
+  assert.equal(functionPrefixName('K(x)=27.8*1.2^x'), 'K');
+  assert.equal(functionPrefixName('  V ( x ) = 4x^3'), 'V');
+  assert.equal(functionPrefixName('y = 2x'), '');
+  assert.equal(functionPrefixName('27.8*1.2^x'), '');
 });

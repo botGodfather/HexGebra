@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseModel, r2Summary, eligibleModels, MODEL_KEYS } from '../src/lib/models.js';
+import { chooseModel, r2Summary, eligibleModels, MODEL_KEYS, xStart, shiftRows, turnsInside } from '../src/lib/models.js';
 
 const res = (o) => Object.entries(o).map(([model, r2]) => ({ model, r2 }));
 
@@ -51,4 +51,25 @@ test('r2Summary lists R² with 4 decimals and the choice', () => {
     'R²: lineær 0,9981 · eksponentiell 0,9712 · andregrad 0,9990 · potens 0,9650 → valgt: lineær',
   );
   assert.equal(r2Summary(res({ 'lineær': 0.5, andregrad: 1 }), 'andregrad'), 'R²: lineær 0,5000 · andregrad 1,0000 → valgt: andregrad');
+});
+
+test('xStart: years are counted from the first year, x near 0 is not', () => {
+  assert.equal(xStart([[2010, 5], [2022, 12]]), 2010);
+  assert.equal(xStart([[2022, 12], [2010, 5], [2014, 7]]), 2010);
+  assert.equal(xStart([[1, 5], [6, 9]]), null);
+  assert.equal(xStart([[10, 5], [20, 9]]), null);
+  assert.equal(xStart([[0, 5], [5, 9]]), null);
+  assert.equal(xStart([[2010, 5], [2010, 6]]), null);
+  assert.equal(xStart([[-2022, 5], [-2010, 6]]), null);
+});
+
+test('shiftRows counts x from x0', () => {
+  assert.deepEqual(shiftRows([[2010, 5], [2014, 7.5]], 2010), [[0, 5], [4, 7.5]]);
+});
+
+test('turnsInside: andregrad only for points that turn inside the table (tilbakemelding 11)', () => {
+  assert.equal(turnsInside([[2, 29], [4, 64], [6, 183], [10, 298], [15, 819]]), false);
+  assert.equal(turnsInside([[0, 20], [6, 74], [12, 92], [18, 74], [24, 20]]), true);
+  assert.equal(turnsInside([[1, 2], [2, 4], [3, 6]]), false);
+  assert.equal(turnsInside([[1, 2], [2, 4]]), false);
 });

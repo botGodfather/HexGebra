@@ -89,6 +89,9 @@ export const DOMAIN_ONE_EMPTY = 'Fyll ut både «fra x =» og «til x =», eller
 export const DOMAIN_ORDER = 'Sjekk at «fra x =» er mindre enn «til x =», og at begge er tall.';
 // The range used for the view and for interval questions when the task gives no start and end.
 export const DEFAULT_RANGE = { lo: 0, hi: 10 };
+// Without a range from the task, questions that look for answers (3, 5, 8) look this far: 0 to 10
+// first, then the rest of SEARCH_RANGE (see searchOutside in tasks/shared.js).
+export const SEARCH_RANGE = { lo: -1000, hi: 1000 };
 
 // The function's domain from the "fra x =" / "til x =" texts. Both empty: no restriction (a, b
 // undefined) and the default range 0 to 10 for the view and interval questions.
@@ -132,6 +135,17 @@ export function formatGrowthBase(b, d) {
 export function displayExpression(shown, d) {
   let s = String(shown).trim().replace(/^(\w+):\s*y\s*=\s*/, '$1(x) = ');
   s = s.replace(/(?<![A-Za-z_\d.])\d+(?:\.\d+)?(?=\^x)/g, (lit) => formatGrowthBase(Number(lit), d));
+  // A coefficient below 1 keeps at least 3 significant digits: 0.009657 is 0,00966, not 0,01 (which
+  // would be a different model). Written with a decimal comma, so formatExpression leaves it alone.
+  // In a sum (a polynomial) a term that rounds to 0 is fitting noise and is dropped below instead;
+  // a model of one term (a · xᵇ, a · bˣ) never loses its coefficient.
+  const single = !/=.*\S\s+[+-]\s/.test(s);
+  s = s.replace(/(?<![A-Za-z_\d.,])\d+\.\d+/g, (lit) => {
+    const v = Number(lit);
+    if (v === 0 || Math.abs(v) >= 1) return lit;
+    if (!single && formatNumber(v, d) === '0') return lit;
+    return formatNumber(v, Math.max(d, 2 - Math.floor(Math.log10(Math.abs(v)))));
+  });
   s = formatExpression(s, d);
   // A coefficient that rounds to 1 is not written: "1x²" -> "x²", "-1x" -> "-x".
   s = s.replace(/(?<![\d,.])1(?=x)/g, '');
@@ -142,6 +156,12 @@ export function displayExpression(shown, d) {
 }
 
 // Strip a typed "f(x) =" or "y =" in front of a function expression.
+// The name in a typed "K(x) =" in front of a function expression ("K"), or '' (none, or "y =").
+export function functionPrefixName(s) {
+  const m = String(s).trim().match(/^([A-Za-z]\w*)\s*\(\s*x\s*\)\s*=/);
+  return m ? m[1] : '';
+}
+
 export function stripFunctionPrefix(s) {
   return String(s).trim().replace(/^(?:[A-Za-z]\w*\s*\(\s*x\s*\)|[yY])\s*=\s*/, '');
 }

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   defineFunction, pointOnGraph, horizontalLine, intersect, extremum, zoom,
-  viewBox, regressionCells, regressionList, fit, growthFunction, pointViewBox, verticalLine, intersectAt,
+  viewBox, modelViewBox, regressionCells, regressionList, fit, growthFunction, pointViewBox, verticalLine, intersectAt,
 } from '../src/lib/commands.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
@@ -62,4 +62,41 @@ test('pointViewBox shows the point and both axes', () => {
 test('vertical line and the intersection point of question 2', () => {
   assert.equal(verticalLine('l_x', 29), 'l_x: x = 29');
   assert.equal(intersectAt('A', 'K', 'l_x', '(29, 0)'), 'A=Intersect(K, l_x, (29, 0))');
+});
+
+test('modelViewBox brings both axes in when the data is near 0', () => {
+  const rows = [[1, 200], [3, 240], [6, 300]];
+  const v = modelViewBox(rows, (x) => 180 + 20 * x);
+  assert.ok(v.xmin < 0 && v.xmax > 6, `x: ${v.xmin}..${v.xmax}`);
+  assert.ok(v.ymin < 0 && v.ymax > 300, `y: ${v.ymin}..${v.ymax}`);
+  assert.equal(v.edgeX, false);
+  assert.equal(v.edgeY, false);
+});
+
+test('modelViewBox keeps years as a close-up with the y-axis at the edge', () => {
+  const rows = [[2010, 5], [2015, 8], [2020, 12]];
+  const v = modelViewBox(rows, (x) => 0.7 * (x - 2010) + 5);
+  assert.ok(v.xmin > 2000 && v.xmin < 2010 && v.xmax > 2020 && v.xmax < 2030);
+  assert.ok(v.ymin < 0, 'y starts at 0');
+  assert.equal(v.edgeY, true);
+  assert.equal(v.edgeX, false);
+});
+
+test('modelViewBox: far-away y values stay a close-up with the x-axis at the edge', () => {
+  const v = modelViewBox([[0, 1000], [5, 1050]], (x) => 1000 + 10 * x);
+  assert.ok(v.ymin > 900 && v.ymax < 1100, `y: ${v.ymin}..${v.ymax}`);
+  assert.equal(v.edgeX, true);
+});
+
+test('modelViewBox: a model shooting off near 0 does not stretch the view', () => {
+  const rows = [[1, 10], [2, 5], [4, 2.5]];
+  const v = modelViewBox(rows, (x) => 10 / x);
+  assert.ok(v.ymax < 20, `ymax ${v.ymax}`);
+  assert.ok(v.xmin < 0, 'x starts at 0');
+});
+
+test('modelViewBox includes the model where it stays near the data', () => {
+  // The line goes below 0 at x = 0: the view follows it down.
+  const v = modelViewBox([[2, 10], [4, 30], [6, 50]], (x) => 10 * x - 10);
+  assert.ok(v.ymin <= -10, `ymin ${v.ymin}`);
 });

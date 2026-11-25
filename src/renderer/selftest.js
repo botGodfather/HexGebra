@@ -12,6 +12,7 @@ export async function runAll() {
   for (const group of groups) {
     for (const c of group.cases) {
       const id = `${group.name}/${c.name}`;
+      console.log('CASE ' + id);
       try {
         await c.run();
         passed++;

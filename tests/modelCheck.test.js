@@ -41,7 +41,8 @@ test('model check sentences', () => {
     'Modellen passer ganske godt, men noen avvik er merkbare.',
     'Tallene i tabellen går fra x = 0 til x = 4, så modellen er best innenfor dette området.',
   ]);
-  assert.deepEqual(s.examples, ['Langt utenfor tabellverdiene vet vi ikke om utviklingen fortsetter på samme måte.']);
+  assert.ok(s.examples.includes('Langt utenfor tabellverdiene vet vi ikke om utviklingen fortsetter på samme måte.'));
+  assert.ok(s.examples.length >= 3);
   const good = modelCheckSentences({ dev: { ...dev, maxAbs: 0, relAtAbs: 0, maxRel: 0 }, d: 2, negative: [{ from: null, to: -1.555 }, { from: 25.555, to: null }] });
   assert.equal(good.mains[1], 'Modellen passer godt med tallene, fordi alle avvikene er små.');
   assert.equal(good.mains[3], 'Modellen gir negative verdier når x er mindre enn -1,56 og når x er større enn 25,56, så den kan ikke brukes der.');

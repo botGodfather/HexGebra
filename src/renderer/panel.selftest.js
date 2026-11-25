@@ -4,9 +4,9 @@ import * as ggb from './ggb.js';
 import { withPanel, near } from './selftestPanel.js';
 
 const TITLES = [
-  'Tegn grafen', 'Finn y-verdien når x = …', 'Når er y = f(x) lik …?', 'Når er f(x) over/under …?',
+  'Tegn grafen', 'Finn y-verdien når x = …', 'Når er f(x) lik …?', 'Når er f(x) over/under …?',
   'Høyeste / laveste verdi', 'Gjennomsnittlig vekstfart', 'Momentan vekstfart', 'Når er to grafer like?',
-  'Funksjon fra to punkter', 'Finn modell fra tabell (regresjon)', 'Er modellen god? Gyldighetsområde',
+  'Funksjon fra to punkter', 'Regresjonsanalyse (finn modell fra tabell)', 'Er modellen god? Gyldighetsområde',
   'Systematisk oversikt (regneark)', 'Vekstfaktor og prosent', 'To ukjente (likningssett)',
 ];
 const IDS = ['tegn', 'verdi', 'losning', 'ulikhet', 'ekstrem', 'snittvekst', 'momentan', 'skjaering', 'topunkt',
@@ -30,6 +30,24 @@ function press(bar, label) {
 }
 
 registerCases('panel', [
+  {
+    name: 'points get the next letter and show name and value; the algebra view is sorted by object type (tilbakemelding 5)',
+    run: () => withPanel(async (t) => {
+      if (ggb.algebraSort() !== ggb.ALGEBRA_SORT_TYPE) throw new Error('sort: ' + ggb.algebraSort());
+      if (!(await t.run('snittvekst', { fn: 'x^2', x1: '1', x2: '3' }))) throw new Error('run failed: ' + t.error());
+      const a = ggb.getApplet();
+      const points = Array.from(a.getAllObjectNames('point')).sort();
+      if (points.join() !== 'A,B') throw new Error('points: ' + points);
+      for (const p of points) if (a.getLabelStyle(p) !== 1 || !a.getLabelVisible(p)) throw new Error(`${p}: label style ${a.getLabelStyle(p)}`);
+      // A point the student makes gets name and value too, and the next letter.
+      ggb.cmd('(7, 7)');
+      if (!ggb.exists('C') || a.getLabelStyle('C') !== 1) throw new Error('own point: ' + ggb.allNames());
+      // After GeoGebra's own "Ny" the defaults come back on the next run.
+      ggb.newConstruction();
+      if (!(await t.run('verdi', { fn: 'x^2', x: '2' }))) throw new Error('value run failed: ' + t.error());
+      if (ggb.algebraSort() !== ggb.ALGEBRA_SORT_TYPE || a.getLabelStyle('A') !== 1) throw new Error('defaults after new: ' + ggb.algebraSort() + ', label style of A: ' + a.getLabelStyle('A'));
+    }),
+  },
   {
     name: 'fourteen question cards in order, exactly one selected, the sidebar headings',
     run: () => withPanel(async (t) => {
@@ -105,7 +123,7 @@ registerCases('panel', [
       t.set('x', '1');
       if (!(await t.click())) throw new Error('run failed: ' + t.error());
       near(ggb.value('f(1)'), Math.PI, 1e-9, 'f(1)');
-      if (!t.sentence().startsWith('f(1) = 3,14.')) throw new Error('sentence: ' + t.sentence());
+      if (!t.sentence().includes('f(1) = 3,14.')) throw new Error('sentence: ' + t.sentence());
       // The bar inserts into the math field that last had focus, also from another bar.
       const x = t.field('x');
       x.value = '';
@@ -145,17 +163,17 @@ registerCases('panel', [
     }),
   },
   {
-    name: 'section 1 says that f(x) is y (tilbakemelding 4 D)',
+    name: 'section 1 is labelled f(x) =, without y (tilbakemelding 12)',
     run: () => withPanel(async (t) => {
       const fn = t.field('fn');
       const label = t.host.querySelector(`label[for="${fn.id}"]`);
-      if (!label || label.textContent !== 'y = f(x) =') throw new Error('label: ' + (label && label.textContent));
+      if (!label || label.textContent !== 'f(x) =') throw new Error('label: ' + (label && label.textContent));
       const hints = [...fn.closest('.field').querySelectorAll('.hint')].map((e) => e.textContent);
-      if (!hints.includes('f(x) er det samme som y: verdien du får på y-aksen. Skriv x^2 for x². Komma eller punktum går bra.')) throw new Error('hint: ' + hints);
+      if (!hints.includes('Skriv x^2 for x². Komma eller punktum går bra.')) throw new Error('hint: ' + hints);
       const k = t.field('k');
       const kl = t.host.querySelector(`label[for="${k.id}"]`);
-      if (kl.textContent !== 'y = f(x) skal være lik') throw new Error('k label: ' + kl.textContent);
-      if (!kl.parentElement.textContent.includes('Skriv tallet y skal være lik, f.eks. 80. Selve funksjonen skriver du øverst.')) throw new Error('k hint');
+      if (kl.textContent !== 'f(x) skal være lik') throw new Error('k label: ' + kl.textContent);
+      if (!kl.parentElement.textContent.includes('Skriv tallet f(x) skal være lik, f.eks. 80. Selve funksjonen skriver du øverst.')) throw new Error('k hint');
     }),
   },
   {
@@ -185,12 +203,69 @@ registerCases('panel', [
     },
   },
   {
-    name: 'axis tip in the header (tilbakemelding 3)',
+    name: 'axis tip in the header (tilbakemelding 3), hidden with × and shown again with i',
     async run() {
-      const tip = document.querySelector('#sidebar .header .axis-tip');
-      if (!tip || tip.textContent !== 'Tips: Hold inne Shift og dra i en akse for å endre hvor mye av aksen som vises.') throw new Error('tip: ' + (tip && tip.textContent));
+      const text = 'Tips: Hold inne Shift og dra i en akse for å endre hvor mye av aksen som vises.';
+      const tip = document.querySelector('#sidebar .axis-tip');
+      const open = document.getElementById('show-tip');
+      if (!tip || tip.querySelector('span').textContent !== text) throw new Error('tip: ' + (tip && tip.textContent));
+      // Shown at first (the selftest profile is empty), with no "i" button.
       if (tip.hidden || tip.offsetParent === null) throw new Error('tip hidden');
+      if (!open.hidden) throw new Error('i button shown while the tip is');
+      try {
+        document.getElementById('hide-tip').click();
+        if (!tip.hidden || open.hidden || open.offsetParent === null) throw new Error('× did not hide the tip');
+        if (open.title !== text) throw new Error('i title: ' + open.title);
+        if (localStorage.getItem('hexgebra.axisTipHidden') !== '1') throw new Error('hidden tip not saved');
+        // The header row still fits in the sidebar with the i button in it.
+        const row = document.querySelector('#sidebar .header-row');
+        if (row.scrollWidth > row.clientWidth) throw new Error(`header row overflows: ${row.scrollWidth} > ${row.clientWidth}`);
+      } finally {
+        open.click();
+      }
+      if (tip.hidden || !open.hidden || localStorage.getItem('hexgebra.axisTipHidden') !== '0') throw new Error('i did not show the tip again');
     },
+  },
+  {
+    name: 'the header with Ta skjermbilde, Desimaler and Ny oppgave stays at the top when the sidebar scrolls (tilbakemelding 5)',
+    async run() {
+      await window.__hexgebraStartup;
+      const side = document.getElementById('sidebar');
+      const header = side.querySelector('.header');
+      const old = side.scrollTop;
+      try {
+        side.scrollTop = 600;
+        if (side.scrollTop < 100) throw new Error('the sidebar did not scroll: ' + side.scrollTop);
+        const top = header.getBoundingClientRect().top - side.getBoundingClientRect().top;
+        if (Math.abs(top) > 1) throw new Error('header moved: ' + top);
+        // Nothing scrolls over it: the element at the screenshot button is the button.
+        const r = document.getElementById('screenshot').getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (hit !== document.getElementById('screenshot')) throw new Error('screenshot button covered by ' + (hit && hit.className));
+      } finally { side.scrollTop = old; }
+    },
+  },
+  {
+    name: 'cards in four groups, the example shown on the selected card only, answers under the button',
+    run: () => withPanel(async (t) => {
+      const groups = [...t.host.querySelectorAll('.cards > .card-group')].map((g) => g.textContent);
+      if (JSON.stringify(groups) !== JSON.stringify(['Lese av grafen', 'Vekstfart og to grafer', 'Modeller og tabeller', 'Prosent og likninger'])) throw new Error('groups: ' + groups);
+      // Each group heading comes right before its first question.
+      const firsts = [...t.host.querySelectorAll('.cards > .card-group')].map((g) => g.nextElementSibling.dataset.n);
+      if (firsts.join() !== '1,6,9,13') throw new Error('first questions: ' + firsts);
+      if (t.host.querySelector('[data-question="tegn"] .card-head').title !== 'Tegn grafen til f for x mellom 0 og 24') throw new Error('example tooltip');
+      // The sidebar's styles only apply in the real sidebar (the selftest host is outside it).
+      await window.__hexgebraStartup;
+      const side = document.getElementById('sidebar');
+      const shown = (card) => card.querySelector('.card-example').getClientRects().length > 0;
+      const selected = side.querySelector('.card.selected');
+      const other = side.querySelector('.card:not(.selected)');
+      if (!shown(selected) || shown(other)) throw new Error('example shown on the wrong cards');
+      // The sentences sit in the sticky run area, right under the button and the error line.
+      const area = side.querySelector('.run-area');
+      if ([...area.children].map((c) => c.className).join() !== 'run-btn primary,error-line,sentences') throw new Error('run area: ' + [...area.children].map((c) => c.className));
+      if (getComputedStyle(area).position !== 'sticky') throw new Error('run area not sticky');
+    }),
   },
 ]);
 

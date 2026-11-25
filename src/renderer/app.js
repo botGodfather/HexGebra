@@ -1,12 +1,15 @@
-import { loadGeoGebra, getApplet, cmd, valueString, del, newConstruction, setRounding, setMode, getMode, setAxisLabels, setAxesAtEdge } from './ggb.js';
-import { registerCases, runAll } from './selftest.js';
-import { getDecimals as readDecimals, saveDecimals } from './settings.js';
+import {
+  loadGeoGebra, newConstruction, setRounding, setMode, getMode, setAxisLabels, setAxesAtEdge, applyDefaults,
+} from './ggb.js';
+import {
+  getDecimals, saveDecimals, getTipHidden, saveTipHidden,
+} from './settings.js';
 import * as runTracker from './runTracker.js';
 import { captureGgb } from './screenshot.js';
+import { createWizard } from './wizard.js';
 import { startAutosave, writeEmpty, flushOnClose } from './autosave.js';
 import { createPanel } from './panel.js';
 import { askUser } from './dialog.js';
-import './dialog.selftest.js';
 // Questions 1-14 (each registers itself with its number).
 import './tasks/graph.js';
 import './tasks/inequality.js';
@@ -19,26 +22,8 @@ import './tasks/modelCheck.js';
 import './tasks/overview.js';
 import './tasks/growth.js';
 import './tasks/equations.js';
-import './tasks/graph.selftest.js';
-import './tasks/inequality.selftest.js';
-import './tasks/twoPoints.selftest.js';
-import './tasks/modelCheck.selftest.js';
-import './tasks/overview.selftest.js';
-import './tasks/extremum.selftest.js';
-import './tasks/rate.selftest.js';
-import './tasks/intersection.selftest.js';
-import './tasks/regression.selftest.js';
-import './tasks/growth.selftest.js';
-import './tasks/equations.selftest.js';
-import './panel.selftest.js';
-import './screenshot.selftest.js';
-import './tracker.selftest.js';
-import './shell.selftest.js';
-import './layout.selftest.js';
 
-export function getDecimals() { return readDecimals(); }
-
-export const AXIS_TIP = 'Tips: Hold inne Shift og dra i en akse for å endre hvor mye av aksen som vises.';
+const AXIS_TIP = 'Tips: Hold inne Shift og dra i en akse for å endre hvor mye av aksen som vises.';
 
 const ready = loadGeoGebra(document.getElementById('ggb'));
 ready.catch((err) => console.error('GeoGebra load failed:', err));
@@ -50,6 +35,15 @@ function labelled(text, control) {
   span.textContent = text;
   wrap.append(span, control);
   return wrap;
+}
+
+function button(id, text, className = '') {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.id = id;
+  b.className = className;
+  b.textContent = text;
+  return b;
 }
 
 const sidebar = document.getElementById('sidebar');
@@ -73,13 +67,11 @@ ready.then(() => setRounding(getDecimals())).catch(() => {});
 
 let panel = null;
 
-const newBtn = document.createElement('button');
-newBtn.type = 'button';
-newBtn.id = 'new-task';
-newBtn.textContent = 'Ny oppgave';
+const newBtn = button('new-task', 'Ny oppgave');
 newBtn.addEventListener('click', async () => {
   if (!(await askUser({ text: 'Vil du starte en ny oppgave? Alt i GeoGebra blir slettet.', yes: 'Ja, start på nytt', no: 'Avbryt', danger: true }))) return;
   newConstruction();
+  applyDefaults();
   setRounding(getDecimals());
   setAxisLabels('', '');
   setAxesAtEdge(false, false);
@@ -87,13 +79,10 @@ newBtn.addEventListener('click', async () => {
   runTracker.reset();
   mountPanel();
   writeEmpty();
+  wizard.open();
 });
 
-const shotBtn = document.createElement('button');
-shotBtn.type = 'button';
-shotBtn.id = 'screenshot';
-shotBtn.className = 'accent-btn';
-shotBtn.textContent = 'Ta skjermbilde';
+const shotBtn = button('screenshot', 'Ta skjermbilde', 'accent-btn');
 const shotMsg = document.createElement('div');
 shotMsg.className = 'shot-msg';
 let shotTimer = null;
@@ -111,16 +100,35 @@ shotBtn.addEventListener('click', async () => {
   shotTimer = setTimeout(() => { shotMsg.textContent = ''; }, 4000);
 });
 
+// GeoGebra rescales an axis when it is dragged with Shift held (enableShiftDragZoom in ggb.js). The
+// tip is shown until the student hides it with ×; the small "i" button in the header shows it again.
+const axisTip = document.createElement('div');
+axisTip.className = 'hint axis-tip';
+const tipText = document.createElement('span');
+tipText.textContent = AXIS_TIP;
+const tipClose = button('hide-tip', '×', 'tip-close');
+tipClose.title = 'Skjul tipset';
+tipClose.setAttribute('aria-label', 'Skjul tipset');
+axisTip.append(tipText, tipClose);
+const tipOpen = button('show-tip', 'i', 'tip-open');
+tipOpen.title = AXIS_TIP;
+tipOpen.setAttribute('aria-label', 'Vis tipset om aksene');
+function showTip(on) {
+  axisTip.hidden = !on;
+  tipOpen.hidden = on;
+  saveTipHidden(!on);
+}
+tipClose.addEventListener('click', () => showTip(false));
+tipOpen.addEventListener('click', () => showTip(true));
+axisTip.hidden = getTipHidden();
+tipOpen.hidden = !axisTip.hidden;
+
 const header = document.createElement('div');
 header.className = 'header';
 const headerRow = document.createElement('div');
 headerRow.className = 'header-row';
-headerRow.append(shotBtn, labelled('Desimaler', decimalSelect), newBtn);
-// GeoGebra rescales an axis when it is dragged with Shift held (enableShiftDragZoom in ggb.js).
-const axisTip = document.createElement('div');
-axisTip.className = 'hint axis-tip';
-axisTip.textContent = AXIS_TIP;
-header.append(headerRow, axisTip, shotMsg);
+headerRow.append(shotBtn, labelled('Desimaler', decimalSelect), newBtn, tipOpen);
+header.append(headerRow, shotMsg);
 
 const taskHost = document.createElement('div');
 taskHost.id = 'task-host';
@@ -129,59 +137,49 @@ taskHost.id = 'task-host';
 function mountPanel() {
   const selected = panel ? panel.selected : undefined;
   taskHost.replaceChildren();
-  panel = createPanel(taskHost, { prefix: 'hx', selected });
+  panel = createPanel(taskHost, { prefix: 'hx', selected, onDone: () => wizard.showFinish() });
 }
 
-sidebar.append(header, taskHost);
+// The header (screenshot, decimals, new task) stays at the top while the sidebar scrolls; the tip
+// below it scrolls away.
+// The step-by-step wizard (wizard.js) over the same fields: it opens at startup and after
+// «Ny oppgave», and from the button above section 1.
+const wizard = createWizard({ host: sidebar, getPanel: () => panel, screenshot: captureGgb });
+const wizardBtn = document.createElement('button');
+wizardBtn.type = 'button';
+wizardBtn.id = 'open-wizard';
+wizardBtn.className = 'wizard-open';
+wizardBtn.textContent = 'Steg for steg: åpne veiviseren';
+wizardBtn.addEventListener('click', () => wizard.open());
+
+sidebar.append(header, axisTip, wizardBtn, taskHost);
 mountPanel();
 
 // Startup ends with the Flytt (Move) tool active: a restored construction or GeoGebra's own default
 // could leave another tool (e.g. Linje) selected.
 const startup = ready
   .then(() => startAutosave(() => setRounding(getDecimals())))
-  .then(() => { setMode(0); window.__hexgebraStartupMode = getMode(); })
+  .then(() => { applyDefaults(); setMode(0); window.__hexgebraStartupMode = getMode(); })
   .catch((err) => console.error('Startup failed:', err));
 
-registerCases('core', [
-  {
-    name: 'GGB_READY',
-    async run() {
-      await ready;
-      const v = getApplet().getVersion();
-      if (typeof v !== 'string' || !v) throw new Error('getVersion() is not a string');
-    },
-  },
-  {
-    name: 'decimals sync',
-    async run() {
-      await ready;
-      const old = decimalSelect.value;
-      try {
-        decimalSelect.value = '3';
-        decimalSelect.dispatchEvent(new Event('change'));
-        await ready;
-        if (!cmd('hexDecTest=1/3')) throw new Error('cmd failed');
-        const s = valueString('hexDecTest');
-        if (!s.endsWith('0.333')) throw new Error('expected 0.333 at end, got: ' + s);
-        // M2: the sentences already shown were rounded with the old setting, so they are cleared.
-        const box = taskHost.querySelector('.sentences');
-        if (!box) throw new Error('no sentence box in the task host');
-        box.append(document.createElement('div'));
-        decimalSelect.value = '1';
-        decimalSelect.dispatchEvent(new Event('change'));
-        if (box.childElementCount !== 0) throw new Error('old sentences still shown after changing decimals');
-      } finally {
-        try { del('hexDecTest'); } catch { /* ignore */ }
-        decimalSelect.value = old;
-        decimalSelect.dispatchEvent(new Event('change'));
-      }
-    },
-  },
-]);
+// The wizard opens once GeoGebra is ready (not in a selftest, which drives the sidebar itself).
+startup.then(() => window.hexgebra.isSelftest()).then((on) => { if (!on) wizard.open(); }).catch((err) => console.error(err));
 
-window.__hexgebraSelftest = runAll;
+// The selftests are only loaded when the app runs with --selftest; main waits for __hexgebraSelftest.
+// A selftest module that fails to load is reported as a failed run instead of a 90 s timeout.
+window.hexgebra.isSelftest().then(async (on) => {
+  if (!on) return;
+  try {
+    window.__hexgebraSelftest = (await import('./selftests.js')).runAll;
+  } catch (err) {
+    console.error(err);
+    window.__hexgebraSelftest = async () => ({ passed: 0, failed: 1, error: 'selftests failed to load: ' + String(err) });
+  }
+}).catch((err) => console.error(err));
+
 // The sidebar's panel (the selftests drive it like a student would).
 window.__hexgebraPanel = () => panel;
+window.__hexgebraWizard = wizard;
 window.__hexgebraStartup = startup;
 // Main calls this when the window closes, for one last autosave.
 window.__hexgebraFlush = flushOnClose;

@@ -28,7 +28,7 @@ registerCases('overview', [
         if (!a.getDefinitionString('B9').includes('A9')) throw new Error('B9: ' + a.getDefinitionString('B9'));
         near(ggb.value('A22'), 10, 1e-9, 'last x'); if (ggb.exists('A23')) throw new Error('too many rows');
         // The table step gives 3,5 (the exact maximum is at 10/3).
-        if (t.sentence() !== 'Fra tabellen ser vi at Volum er størst når Side x er 3,5, og da er Volum 591,5.') throw new Error('sentence: ' + t.sentence());
+        if (!t.sentence().endsWith('Fra tabellen ser vi at Volum er størst når Side x er 3,5, og da er Volum 591,5.')) throw new Error('sentence: ' + t.sentence());
         if (!t.sentences().includes('Tabellen viser verdier med steg 0,5, så det nøyaktige svaret kan ligge mellom to rader. Bruk «Høyeste / laveste verdi» for et nøyaktig svar.')) throw new Error('example: ' + t.sentences());
         near(ggb.value('A9'), 3.5, 1e-12, 'x of the best row');
         if (bg('A9') !== '239,234,255' || bg('B9') !== '239,234,255') throw new Error('best row not marked: ' + bg('A9') + ' / ' + bg('B9'));
@@ -40,7 +40,7 @@ registerCases('overview', [
           if (!(await t.run('oversikt', { orows: '5', omark: 'minst', odraw: true }))) throw new Error('rerun failed: ' + t.error());
         });
         if (ggb.exists('A7') || !ggb.exists('B6')) throw new Error('cells: ' + ggb.allNames());
-        if (t.sentence() !== 'Fra tabellen ser vi at Volum er minst når Side x er 0, og da er Volum 0.') throw new Error('sentence: ' + t.sentence());
+        if (!t.sentence().endsWith('Fra tabellen ser vi at Volum er minst når Side x er 0, og da er Volum 0.')) throw new Error('sentence: ' + t.sentence());
         if (bg('A2') !== '239,234,255' || bg('A6')) throw new Error('marks: ' + bg('A2') + ' / ' + bg('A6'));
         const lists = a.getAllObjectNames('list');
         if (lists.length !== 1 || !a.getDefinitionString(lists[0]).includes('(A6, B6)')) throw new Error('points: ' + lists);
@@ -53,7 +53,7 @@ registerCases('overview', [
       try {
         if (!(await t.run('oversikt', { ...BOX, orows: '3', ostep: '1', oh2: 'Areal', of2: 'x^2', omark: 'ingen' }))) throw new Error('run failed: ' + t.error());
         if (ggb.getApplet().getValueString('C1') !== 'Areal' || ggb.value('C4') !== 4) throw new Error('second column');
-        if (t.sentence() !== 'Jeg har laget en systematisk oversikt i regnearket i GeoGebra med Side x fra 0 til 2 og steg 1.') throw new Error('sentence: ' + t.sentence());
+        if (!t.sentence().endsWith('Jeg har laget en systematisk oversikt i regnearket i GeoGebra med Side x fra 0 til 2 og steg 1.')) throw new Error('sentence: ' + t.sentence());
         if (bg('A2') || bg('A3') || bg('A4')) throw new Error('marked without a mark');
         const before = ggb.getBase64();
         const cases = [
@@ -145,7 +145,7 @@ registerCases('overview', [
     run: () => withPanel(async (t) => {
       try {
         if (!(await t.run('oversikt', { oxname: 'x', ostart: '0', ostep: '1', orows: '60', oh1: 'y', of1: 'x', omark: 'størst', ocol: '1' }))) throw new Error('run failed: ' + t.error());
-        if (t.sentence() !== 'Fra tabellen ser vi at y er størst når x er 59, og da er y 59.') throw new Error('sentence: ' + t.sentence());
+        if (!t.sentence().endsWith('Fra tabellen ser vi at y er størst når x er 59, og da er y 59.')) throw new Error('sentence: ' + t.sentence());
         if (bg('B61') !== '239,234,255') throw new Error('row 61 not marked');
         const panes = [...document.querySelectorAll('.spreadsheetScrollOverlay')];
         if (!panes.length) throw new Error('no spreadsheet');

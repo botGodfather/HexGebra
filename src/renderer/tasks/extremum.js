@@ -3,9 +3,11 @@
 import * as ggb from '../ggb.js';
 import { registerQuestion } from '../tasks.js';
 import { extremum, pointOnGraph } from '../../lib/commands.js';
-import { extremumSentence, outsideTurningNote } from '../../lib/sentences.js';
+import { extremumSentence } from '../../lib/sentences.js';
 import { classifyExtremes, turningKind } from '../../lib/extremes.js';
-import { runFunctionQuestion, viewFunctions, freeLabel, searchOutside } from './graph.js';
+import {
+  runFunctionQuestion, viewFunctions, answerRange, pointLabel, searchOutside,
+} from './shared.js';
 
 const H = 1e-4;
 
@@ -15,14 +17,10 @@ registerQuestion({
   title: 'Høyeste / laveste verdi',
   example: 'Toppunkt, bunnpunkt, størst mulig volum',
   create(body, env) {
-    const q = {
-      lastResult: null,
-      lastOutside: null,
+    return {
       run: () => runFunctionQuestion(env, 'ekstrem', {
-        interval: true,
         act({ name, fn, d, created }) {
           const { lo: a, hi: b, isDefault } = fn.domain;
-          viewFunctions([name], a, b);
           const turning = [];
           for (const l of ggb.cmdLabels(extremum(name, a, b))) {
             const p = ggb.xy(l);
@@ -42,26 +40,31 @@ registerQuestion({
           const fa = ggb.value(`${name}(${a})`);
           const fb = ggb.value(`${name}(${b})`);
           const result = classifyExtremes({ turning, a, fa, b, fb });
-          for (const e of [result.maxAtEnd, result.minAtEnd]) {
-            if (!e) continue;
-            const label = freeLabel('E');
-            ggb.cmd(pointOnGraph(label, name, e.x)); // symbolic (a, f(a)), so it follows f
-            created.push(label);
+          // Without a range from the task, 0 and 10 are not ends of anything: no end values, and the
+          // turning points outside 0..10 are looked for too, drawn and named (flat points deleted).
+          if (!isDefault) {
+            for (const e of [result.maxAtEnd, result.minAtEnd]) {
+              if (!e) continue;
+              const label = pointLabel();
+              ggb.cmd(pointOnGraph(label, name, e.x)); // symbolic (a, f(a)), so it follows f
+              created.push(label);
+            }
           }
-          q.lastResult = result;
-          // With the default range, turning points outside 0..10 are mentioned in the note.
-          const outside = !isDefault ? [] : searchOutside((u, v) => extremum(name, u, v), a, b)
-            .map((p) => ({ ...p, kind: turningKind(ggb.value(`${name}(${p.x - H})`), p.y, ggb.value(`${name}(${p.x + H})`)) }))
-            .filter((p) => p.kind);
-          q.lastOutside = outside;
-          const notes = [];
-          if (!(Number.isFinite(fa) && Number.isFinite(fb))) notes.push('Funksjonen er ikke definert i hele intervallet, så endepunktene er ikke tatt med.');
-          if (outside.length) notes.push(outsideTurningNote(outside, d, a, b));
-          const note = notes.join(' ');
-          return { note, sentence: extremumSentence({ name, result, a, b, d, X: fn.X, Y: fn.Y, defaultRange: isDefault }) };
+          const outside = [];
+          if (isDefault) {
+            for (const p of searchOutside((u, v) => extremum(name, u, v), a, b, { keep: true })) {
+              const kind = turningKind(ggb.value(`${name}(${p.x - H})`), p.y, ggb.value(`${name}(${p.x + H})`));
+              if (kind) { outside.push({ x: p.x, y: p.y, kind }); created.push(p.label); } else ggb.del(p.label);
+            }
+          }
+          const view = isDefault ? answerRange([...turning, ...outside].map((p) => p.x), a, b) : { lo: a, hi: b };
+          viewFunctions([name], view.lo, view.hi);
+          env.record({ result, outside });
+          const note = !isDefault && !(Number.isFinite(fa) && Number.isFinite(fb))
+            ? 'Funksjonen er ikke definert i hele intervallet, så endepunktene er ikke tatt med.' : '';
+          return { note, sentence: extremumSentence({ name, result, a, b, d, X: fn.X, Y: fn.Y, defaultRange: isDefault, outside }) };
         },
       }),
     };
-    return q;
   },
 });

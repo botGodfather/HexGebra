@@ -54,9 +54,10 @@ test('bestRows: largest or smallest, ties kept, undefined skipped', () => {
 
 test('overview sentences', () => {
   const s = overviewSentence({ heading: 'Volum', xName: 'Side x', mode: 'størst', xs: [3.5], value: 591.5, d: 2, step: 0.5 });
-  assert.equal(s.main, 'Fra tabellen ser vi at Volum er størst når Side x er 3,5, og da er Volum 591,5.');
-  assert.deepEqual(s.examples, ['Tabellen viser verdier med steg 0,5, så det nøyaktige svaret kan ligge mellom to rader. Bruk «Høyeste / laveste verdi» for et nøyaktig svar.']);
-  assert.equal(overviewSentence({ heading: 'K', xName: 'x', mode: 'minst', xs: [3, 4], value: 2, d: 2, step: 1 }).main,
+  assert.equal(s.answer, 'Fra tabellen ser vi at Volum er størst når Side x er 3,5, og da er Volum 591,5.');
+  assert.ok(s.main.startsWith('Jeg har laget en systematisk oversikt i regnearket i GeoGebra med Side x i kolonne A (steg 0,5)'));
+  assert.ok(s.examples.includes('Tabellen viser verdier med steg 0,5, så det nøyaktige svaret kan ligge mellom to rader. Bruk «Høyeste / laveste verdi» for et nøyaktig svar.'));
+  assert.equal(overviewSentence({ heading: 'K', xName: 'x', mode: 'minst', xs: [3, 4], value: 2, d: 2, step: 1 }).answer,
     'Fra tabellen ser vi at K er minst når x er 3 eller 4, og da er K 2.');
   assert.equal(overviewSentence({ heading: 'K', xName: 'x', mode: 'ingen', start: 0, end: 10, step: 1, d: 2 }).main,
     'Jeg har laget en systematisk oversikt i regnearket i GeoGebra med x fra 0 til 10 og steg 1.');

@@ -48,6 +48,47 @@ export function viewBox(a, b, ys) {
   return { xmin: a - px, xmax: b + px, ymin: ymin - py, ymax: ymax + py };
 }
 
+// How far from 0 data may start and still have the axis pulled into the view, in data spans: x 1..6
+// starts at 0, the years 2010..2020 do not. y reaches further (y 200..300 starts at 0), so the
+// model is seen growing from the x-axis; y 1000..1050 stays a close-up.
+const X_REACH = 1.5;
+const Y_REACH = 2;
+const MODEL_SAMPLES = 60;
+
+// [lo, hi] widened to 0 when 0 is within reach spans of it.
+function towardZero(lo, hi, reach) {
+  const span = hi - lo;
+  if (lo > 0 && lo <= reach * span) return [0, hi];
+  if (hi < 0 && -hi <= reach * span) return [lo, 0];
+  return [lo, hi];
+}
+
+// The view for a regression model: every data point with room around it, the axes in the picture
+// where 0 is near the data (otherwise the axis is drawn at the edge, see edgeX/edgeY), and the model
+// drawn across the whole view. modelAt(x) gives the model's value; values far outside the data
+// (more than half a data span beyond it, e.g. a power model at x = 0) do not stretch the view.
+// Returns { xmin, xmax, ymin, ymax, edgeX, edgeY } (edgeX: the x-axis is outside the view).
+export function modelViewBox(rows, modelAt) {
+  const xs = rows.map((r) => r[0]);
+  const ys = rows.map((r) => r[1]);
+  let [x0, x1] = [Math.min(...xs), Math.max(...xs)];
+  if (x0 === x1) { x0 -= 1; x1 += 1; }
+  [x0, x1] = towardZero(x0, x1, X_REACH);
+  let [y0, y1] = [Math.min(...ys), Math.max(...ys)];
+  if (y0 === y1) { y0 -= 1; y1 += 1; }
+  const band = (y1 - y0) / 2;
+  const lowest = y0 - band;
+  const highest = y1 + band;
+  const all = [...ys];
+  for (let i = 0; i <= MODEL_SAMPLES; i++) {
+    const y = modelAt(x0 + ((x1 - x0) * i) / MODEL_SAMPLES);
+    if (Number.isFinite(y) && y >= lowest && y <= highest) all.push(y);
+  }
+  [y0, y1] = towardZero(Math.min(...all), Math.max(...all), Y_REACH);
+  const v = viewBox(x0, x1, [y0, y1]);
+  return { ...v, edgeX: v.ymin > 0 || v.ymax < 0, edgeY: v.xmin > 0 || v.xmax < 0 };
+}
+
 // start · factor^x for the growth graph. Both are parenthesised, so a negative start stays one term.
 export function growthFunction(start, factor) {
   return `(${start})*(${factor})^x`;

@@ -206,7 +206,125 @@ export function valueStringExact(name, decimals) {
 }
 export function setRounding(decimals) { getApplet().setRounding(String(decimals)); }
 export function setPerspective(p) { getApplet().setPerspective(p); }
+
+// The table questions (10, 11, 12) show the algebra view above the spreadsheet on the left and the
+// graphics view on the right, so a screenshot is mostly graph:
+// - the spreadsheet only as tall as the rows that are filled in (rows) and wide enough for cols;
+// - the left column wide enough for the algebra view's entries ("hele boksen"), at most 45 % of the
+//   applet, at least 280 px.
+// GeoGebra's perspective code "A/SG" makes the layout; its sizes can only be set through the file
+// (setFileJSON reloads the construction with the new dividers, keeping everything in it).
+const SHEET_HEADER = 26;
+const SHEET_ROW = 25;
+const SHEET_SCROLLBAR = 20;
+const SHEET_COLUMN = 72;
+const SHEET_ROW_HEADER = 50;
+const AV_EXTRA = 56; // the algebra item's style bar button and margins
+
+const nextFrame = (ms = 0) => new Promise((r) => setTimeout(() => requestAnimationFrame(() => r()), ms));
+
+export async function compactTableLayout(rows, cols) {
+  const a = getApplet();
+  a.setPerspective('A/SG');
+  await nextFrame(350);
+  const root = container;
+  const box = (sel) => root.querySelector(sel)?.getBoundingClientRect();
+  const av = box('.algebraPanel');
+  const sheet = box('.spreadsheetPanel');
+  if (!av || !sheet) return false;
+  const paneH = sheet.bottom - av.top;
+  const totalW = root.clientWidth;
+  const need = algebraNeed(av);
+  const sheetW = SHEET_ROW_HEADER + cols * SHEET_COLUMN + 16;
+  const leftW = Math.min(Math.max(need, sheetW, 280), totalW * 0.45);
+  const sheetH = SHEET_HEADER + rows * SHEET_ROW + SHEET_SCROLLBAR;
+  const rootDivider = leftW / totalW;
+  // The divider is a fraction of the whole applet's height; the toolbar is above the panes and the
+  // splitter between them is about 8 px.
+  const appletH = root.clientHeight;
+  const leftDivider = Math.min(0.92, Math.max(0.3, (paneH - 8 - sheetH) / appletH));
+  return applyDividers(rootDivider, leftDivider);
+}
+
+// The width the algebra view needs for its widest entry (each formula is a canvas), in px.
+function algebraNeed(av) {
+  let need = 0;
+  for (const c of container.querySelectorAll('.algebraPanel canvas')) {
+    const r = c.getBoundingClientRect();
+    if (r.width > 0) need = Math.max(need, r.right - av.left + AV_EXTRA);
+  }
+  return need;
+}
+
+// After a run without the spreadsheet: the algebra view is made wider when an entry does not fit
+// (e.g. "f(x) = −0.5x² + 12x + 20, 0 ≤ x ≤ 24"), at most 40 % of the applet. It is never made
+// narrower, so a student's own wider setting stays.
+export async function fitAlgebraWidth() {
+  const av = container.querySelector('.algebraPanel')?.getBoundingClientRect();
+  const sheet = container.querySelector('.spreadsheetPanel')?.getBoundingClientRect();
+  if (!av || av.width === 0 || (sheet && sheet.width > 0)) return false;
+  const target = Math.min(algebraNeed(av), container.clientWidth * 0.4);
+  if (target <= av.width + 4) return false;
+  return applyDividers(target / container.clientWidth, null);
+}
+
+// Sets the split of the views: root (the left column's share of the width) and left (the algebra
+// view's share of the height, with the spreadsheet under it; null leaves it). GeoGebra takes the
+// sizes only from the file, so it is reloaded (setFileJSON keeps the whole construction).
+async function applyDividers(rootDivider, leftDivider) {
+  const a = getApplet();
+  const json = a.getFileJSON();
+  const file = json.archive.find((f) => f.fileName === 'geogebra.xml');
+  if (!file) return false;
+  const before = file.fileContent;
+  let xml = before.replace(/(<pane location="" divider=")[\d.E-]+/, `$1${rootDivider}`);
+  if (leftDivider !== null) xml = xml.replace(/(<pane location="0" divider=")[\d.E-]+/, `$1${leftDivider}`);
+  if (xml === before) return false;
+  file.fileContent = xml;
+  quiet(() => a.setFileJSON(json));
+  // Wait until GeoGebra has laid out the new sizes (at most 3 s).
+  for (let i = 0; i < 30; i++) {
+    await nextFrame(100);
+    const m = a.getPerspectiveXML().match(/<pane location="" divider="([\d.E-]+)"/);
+    if (m && Math.abs(Number(m[1]) - rootDivider) < 0.01) break;
+  }
+  await nextFrame(100);
+  return true;
+}
 export function newConstruction() { getApplet().newConstruction(); }
+
+// HexGebra's defaults for a construction, as a student would set them in GeoGebra:
+// - every new point shows its name and value ("A = (2, 5)", GeoGebra's "Navn og verdi"), also the
+//   ones the student makes with a tool;
+// - the algebra view is sorted by object type ("Sorter etter Objekttype": Funksjon, Linje, Punkt).
+// The add listener survives newConstruction, setXML and setBase64 (checked in bundle 5.4.937.0), but
+// not always a long session, so it is registered again here on every run (runTracker.begin), and the
+// points HexGebra makes are also set directly (runTracker.record). The sort order is part of the
+// construction's XML (algebraView mode: 0 dependency, 1 object type, 2 layer, 3 construction order);
+// a new construction starts at 3, and the API's setAlgebraOptions only gives 0, so the XML is set.
+export const ALGEBRA_SORT_TYPE = '1';
+export function showNameAndValue(name) {
+  try {
+    const a = getApplet();
+    if (a.getObjectType(name) === 'point') a.setLabelStyle(name, 1);
+  } catch { /* the object went away again */ }
+}
+export function applyDefaults() {
+  const a = getApplet();
+  window.__hexgebraOnAdd = showNameAndValue;
+  try { a.unregisterAddListener('__hexgebraOnAdd'); } catch { /* not registered yet */ }
+  a.registerAddListener('__hexgebraOnAdd');
+  const xml = a.getXML();
+  const sort = xml.match(/<algebraView>\s*<mode val="(\d+)"/);
+  if (sort && sort[1] !== ALGEBRA_SORT_TYPE) {
+    quiet(() => a.setXML(xml.replace(/(<algebraView>\s*<mode val=")\d+/, `$1${ALGEBRA_SORT_TYPE}`)));
+  }
+}
+// The algebra view's sort order (see applyDefaults).
+export function algebraSort() {
+  const m = getApplet().getXML().match(/<algebraView>\s*<mode val="(\d+)"/);
+  return m ? m[1] : null;
+}
 export function getBase64() { return getApplet().getBase64(); }
 let restoreTimeoutMs = 10000;
 // Selftests shorten the timeout; the app always uses 10 s.

@@ -5,7 +5,9 @@ import { registerQuestion } from '../tasks.js';
 import { functionCombo, functionNameField } from '../ui.js';
 import { intersect } from '../../lib/commands.js';
 import { intersectionSentence } from '../../lib/sentences.js';
-import { runFunctionQuestion, resolveFunction, newFunctionName, viewFunctions, searchOutside } from './graph.js';
+import {
+  runFunctionQuestion, resolveFunction, newFunctionName, viewFunctions, answerRange, keepOutside, intersectPoints,
+} from './shared.js';
 
 export const G_ID = 'skjaering-g';
 
@@ -14,16 +16,14 @@ registerQuestion({
   n: 8,
   title: 'Når er to grafer like?',
   example: 'Når koster de to abonnementene like mye?',
+  owners: { [G_ID]: 'g i spørsmål 8' },
   create(body, env) {
     const gCombo = functionCombo(`${env.prefix}-g`, 'g(x) =', 'Skriv den andre funksjonen, eller et tall som 100.');
     gCombo.input.dataset.field = 'g';
     const gName = functionNameField(`${env.prefix}-gname`, 'Navn på funksjonen', 'gname');
     body.append(gCombo.el, gName.el);
-    const q = {
-      lastPoints: null,
-      lastOutside: null,
+    return {
       run: () => runFunctionQuestion(env, 'skjaering', {
-        interval: true,
         prepare(fn, fWanted) {
           if (gCombo.isEmpty()) { env.err.show('Skriv inn den andre funksjonen i «g(x) =».'); return false; }
           const gWanted = newFunctionName(env.err, G_ID, gCombo, gName);
@@ -35,16 +35,12 @@ registerQuestion({
           const { a, b, lo, hi, isDefault } = fn.domain;
           const g = resolveFunction(G_ID, gCombo, a, b, gWanted);
           if (ggb.cmdFailureCount() !== failures) return false;
-          viewFunctions([f, g], lo, hi);
-          const points = [];
-          for (const l of ggb.cmdLabels(intersect(f, g, lo, hi))) {
-            const p = ggb.xy(l);
-            if (Number.isFinite(p.x) && Number.isFinite(p.y)) { points.push(p); created.push(l); } else ggb.del(l);
-          }
-          points.sort((p, r) => p.x - r.x);
-          q.lastPoints = points;
-          const outside = isDefault ? searchOutside((u, v) => intersect(f, g, u, v), lo, hi) : [];
-          q.lastOutside = outside;
+          const points = intersectPoints(intersect(f, g, lo, hi), created);
+          // Without a range from the task, intersections outside 0..10 are looked for too, drawn and named.
+          const outside = isDefault ? keepOutside((u, v) => intersect(f, g, u, v), lo, hi, created).map(({ x, y }) => ({ x, y })) : [];
+          const view = isDefault ? answerRange([...points, ...outside].map((p) => p.x), lo, hi) : { lo, hi };
+          viewFunctions([f, g], view.lo, view.hi);
+          env.record({ points, outside });
           return {
             names: [f, g],
             sentence: intersectionSentence({ f, g, points, outside, a: lo, b: hi, d, X: fn.X, Y: fn.Y, defaultRange: isDefault }),
@@ -52,6 +48,5 @@ registerQuestion({
         },
       }),
     };
-    return q;
   },
 });

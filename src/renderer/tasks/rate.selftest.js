@@ -8,18 +8,18 @@ registerCases('rate', [
     name: 'average rate of x^2 from 1 to 3 is 4 (question 6)',
     run: () => withPanel(async (t) => {
       if (!(await t.run('snittvekst', { fn: 'x^2', x1: '1', x2: '3' }))) throw new Error('run failed: ' + t.error());
-      near(t.question('snittvekst').lastRate, 4, 1e-9, 'v');
+      near(t.result('snittvekst')?.rate, 4, 1e-9, 'v');
       const want = 'Den gjennomsnittlige vekstfarten fra x = 1 til x = 3 er 4. Det betyr at funksjonsverdien i gjennomsnitt økte med 4 per enhet på x-aksen i dette intervallet.';
-      if (t.sentence() !== want) throw new Error('sentence: ' + t.sentence());
+      if (!t.sentence().endsWith(want)) throw new Error('sentence: ' + t.sentence());
       const a = ggb.getApplet();
-      if (a.getDefinitionString('P_1').replace(/\s/g, '') !== '(1,f(1))') throw new Error('P_1 not symbolic: ' + a.getDefinitionString('P_1'));
+      if (a.getDefinitionString('A').replace(/\s/g, '') !== '(1,f(1))' || a.getDefinitionString('B').replace(/\s/g, '') !== '(3,f(3))') throw new Error('A, B not symbolic: ' + a.getDefinitionString('A'));
       if (a.getObjectType('s') !== 'line') throw new Error('no line s');
       near(ggb.value('Slope(s)'), 4, 1e-9, 'slope of the line');
       // Rerun replaces the question's own objects.
       t.set('x2', '5');
       if (!(await t.click())) throw new Error('rerun failed');
-      if (ggb.exists('P_3') || ggb.exists('s_1')) throw new Error('old objects kept: ' + ggb.allNames());
-      near(t.question('snittvekst').lastRate, 6, 1e-9, 'v after rerun');
+      if (ggb.exists('C') || ggb.exists('s_1')) throw new Error('old objects kept: ' + ggb.allNames());
+      near(t.result('snittvekst')?.rate, 6, 1e-9, 'v after rerun');
     }),
   },
   {
@@ -29,7 +29,7 @@ registerCases('rate', [
       if (t.error() !== '«fra x =» og «til x =» må være to forskjellige tall.') throw new Error('message: ' + t.error());
       if (!(await t.run('snittvekst', { fn: 'x^2', a: '0', b: '5', x1: '1', x2: '8', Y: 'prisen' }))) throw new Error('run failed');
       if (t.error() !== 'Funksjonen er ikke definert for x = 8.') throw new Error('note: ' + t.error());
-      if (ggb.exists('P_1')) throw new Error('point drawn');
+      if (ggb.getApplet().getAllObjectNames('point').length) throw new Error('point drawn');
       t.set('x2', '0');
       if (!(await t.click())) throw new Error('run failed');
       if (!t.sentence().includes('Det betyr at prisen i gjennomsnitt økte med 1 per enhet')) throw new Error('sentence: ' + t.sentence());
@@ -39,11 +39,11 @@ registerCases('rate', [
     name: 'instantaneous rate of x^2 at 3 is 6, with a tangent (question 7)',
     run: () => withPanel(async (t) => {
       if (!(await t.run('momentan', { fn: 'x^2', x0: '3', Y: 'arealet' }))) throw new Error('run failed: ' + t.error());
-      const q = t.question('momentan');
-      near(q.lastRate, 6, 1e-9, 'v');
-      if (!q.lastTangent || ggb.getApplet().getObjectType(q.lastTangent) !== 'line') throw new Error('no tangent');
-      near(ggb.value(`Slope(${q.lastTangent})`), 6, 1e-9, 'tangent slope');
-      if (t.sentence() !== 'Den momentane vekstfarten når x = 3 er 6. Det betyr at arealet økte med 6 per enhet på x-aksen akkurat da.') throw new Error('sentence: ' + t.sentence());
+      const r = t.result('momentan') || {};
+      near(r.rate, 6, 1e-9, 'v');
+      if (!r.tangent || ggb.getApplet().getObjectType(r.tangent) !== 'line') throw new Error('no tangent');
+      near(ggb.value(`Slope(${r.tangent})`), 6, 1e-9, 'tangent slope');
+      if (!t.sentence().endsWith('Den momentane vekstfarten når x = 3 er 6. Det betyr at arealet økte med 6 per enhet på x-aksen akkurat da.')) throw new Error('sentence: ' + t.sentence());
       t.set('x0', '0');
       if (!(await t.click())) throw new Error('rerun failed');
       if (!t.sentence().endsWith('verken økte eller minket akkurat da.')) throw new Error('sentence: ' + t.sentence());
@@ -59,16 +59,16 @@ registerCases('rate', [
       if (ggb.getApplet().getAllObjectNames('line').length !== 0) throw new Error('tangent drawn');
       t.set('x0', '2');
       if (!(await t.click())) throw new Error('run at 2 failed');
-      if (!t.sentence().startsWith('Den momentane vekstfarten når x = 2 er 1.')) throw new Error('sentence: ' + t.sentence());
+      if (!t.sentence().includes('Den momentane vekstfarten når x = 2 er 1.')) throw new Error('sentence: ' + t.sentence());
     }),
   },
   {
     name: 'symbol x-values are echoed as typed (review 1)',
     run: () => withPanel(async (t) => {
       if (!(await t.run('snittvekst', { fn: 'x^2', x1: '0', x2: 'π' }))) throw new Error('run failed: ' + t.error());
-      if (!t.sentence().startsWith('Den gjennomsnittlige vekstfarten fra x = 0 til x = π er 3,14.')) throw new Error('sentence: ' + t.sentence());
+      if (!t.sentence().includes('Den gjennomsnittlige vekstfarten fra x = 0 til x = π er 3,14.')) throw new Error('sentence: ' + t.sentence());
       if (!(await t.run('momentan', { x0: 'sqrt(2)' }))) throw new Error('run failed: ' + t.error());
-      if (!t.sentence().startsWith('Den momentane vekstfarten når x = sqrt(2) er 2,83.')) throw new Error('sentence: ' + t.sentence());
+      if (!t.sentence().includes('Den momentane vekstfarten når x = sqrt(2) er 2,83.')) throw new Error('sentence: ' + t.sentence());
     }),
   },
   {

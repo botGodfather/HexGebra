@@ -2,10 +2,19 @@
 import * as ggb from './ggb.js';
 import { getDecimals } from './settings.js';
 import * as runTracker from './runTracker.js';
+import { ownerText } from './tasks.js';
 import {
   parseNumber, stripFunctionPrefix, validateFunctionName, isNumberExpression, normalizeExpression, echoExpression,
 } from '../lib/format.js';
 import { SYMBOLS, insertSymbol } from '../lib/symbols.js';
+import { answerClip } from '../lib/clipboard.js';
+
+// Copies a sentence; the answer part (if text ends with it) is underlined when pasted into Word.
+export async function copySentence(text, answer = '') {
+  const clip = answerClip(text, answer);
+  if (window.hexgebra.copyRich) await window.hexgebra.copyRich(clip.text, clip.html);
+  else await window.hexgebra.copyText(clip.text);
+}
 
 export function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
@@ -180,22 +189,10 @@ export function functionNameField(id, label = 'Navn på funksjonen', key = 'name
   };
 }
 
-// Who owns a function, for the message when its name is wanted by another owner. The function section
-// and the regression share one "Navn på funksjonen" field, so this conflict has to be explained.
-const OWNER_TEXT = {
-  funksjon: 'funksjonen i del 1',
-  losning: 'g i spørsmål 3',
-  ulikhet: 'g i spørsmål 4',
-  'skjaering-g': 'g i spørsmål 8',
-  topunkt: 'funksjonen fra to punkter (spørsmål 9)',
-  'topunkt-2': 'funksjonen fra to punkter (spørsmål 9)',
-  regresjon: 'modellen fra regresjonen (spørsmål 10)',
-  vekst: 'grafen i spørsmål 13',
-};
-
 // Checks a name typed for formId's new function before anything is changed. Returns null if it can
 // be used (or is empty), else the message to show: an invalid name, or one an object the form does
-// not own already has.
+// not own already has (naming its owner, see tasks.registerOwner: the function section and the
+// regression share one "Navn på funksjonen" field, so this conflict has to be explained).
 export function checkFunctionName(formId, name) {
   if (!name) return null;
   const bad = validateFunctionName(name);
@@ -203,7 +200,8 @@ export function checkFunctionName(formId, name) {
   runTracker.ensureSession();
   if (ggb.exists(name) && runTracker.ownedFunction(formId) !== name) {
     const owner = runTracker.ownerOfFunction(name);
-    if (owner && OWNER_TEXT[owner]) return `${name} er allerede brukt av ${OWNER_TEXT[owner]}.`;
+    const text = owner && ownerText(owner);
+    if (text) return `${name} er allerede brukt av ${text}.`;
     return `Navnet ${name} er allerede i bruk.`;
   }
   return null;
@@ -211,12 +209,12 @@ export function checkFunctionName(formId, name) {
 
 export function sentenceBox() {
   const el = h('div', { className: 'sentences' });
-  function row(text) {
+  function row(text, answer = '') {
     const btn = h('button', { type: 'button', className: 'copy', textContent: 'Kopier' });
     let t = null;
     btn.addEventListener('click', async () => {
       let copied = true;
-      try { await window.hexgebra.copyText(text); } catch (e) { console.error(e); copied = false; }
+      try { await copySentence(text, answer); } catch (e) { console.error(e); copied = false; }
       btn.textContent = copied ? 'Kopiert!' : 'Kunne ikke kopiere';
       clearTimeout(t);
       t = setTimeout(() => { btn.textContent = 'Kopier'; }, 1500);
@@ -227,8 +225,9 @@ export function sentenceBox() {
     el,
     clear() { el.replaceChildren(); },
     // mains: several answers, each in its own row with its own Kopier button (instead of main).
-    show({ main, mains, examples }) {
-      el.replaceChildren(...(mains || [main]).map(row));
+    // answer: the part of main that is underlined when it is pasted into Word.
+    show({ main, mains, examples, answer }) {
+      el.replaceChildren(...(mains ? mains.map((m) => row(m)) : [row(main, answer)]));
       if (examples && examples.length) {
         el.append(h('div', { className: 'examples-title', textContent: 'Flere formuleringer' }));
         for (const ex of examples) el.append(row(ex));
@@ -294,8 +293,9 @@ export async function safeRun(errLine, fn) {
 
 // Shows the view box {xmin, xmax, ymin, ymax} (via setCoordSystem, never ZoomIn). A labelled axis that
 // falls outside the box is drawn at the edge, so its label is in the picture; otherwise it stays at 0.
-export function showView(v) {
+// edges: true draws every axis outside the box at the edge, labelled or not (the regression model).
+export function showView(v, { edges = false } = {}) {
   ggb.setView(v.xmin, v.xmax, v.ymin, v.ymax);
   const ax = ggb.getAxisLabels();
-  ggb.setAxesAtEdge(!!ax.x && (v.ymin > 0 || v.ymax < 0), !!ax.y && (v.xmin > 0 || v.xmax < 0));
+  ggb.setAxesAtEdge((edges || !!ax.x) && (v.ymin > 0 || v.ymax < 0), (edges || !!ax.y) && (v.xmin > 0 || v.xmax < 0));
 }

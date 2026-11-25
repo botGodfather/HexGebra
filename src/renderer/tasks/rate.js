@@ -7,8 +7,8 @@ import { averageRate } from '../../lib/rates.js';
 import { pointOnGraph } from '../../lib/commands.js';
 import { echoValue } from '../../lib/format.js';
 import {
-  runFunctionQuestion, viewFunctions, freeLabel, freeIndexed, notDefinedAt,
-} from './graph.js';
+  runFunctionQuestion, viewFunctions, freeLabel, pointLabel, pointLabels, notDefinedAt,
+} from './shared.js';
 
 registerQuestion({
   id: 'snittvekst',
@@ -19,8 +19,7 @@ registerQuestion({
     const x1Field = numberField(`${env.prefix}-x1`, 'fra x =', undefined, { math: true, key: 'x1' });
     const x2Field = numberField(`${env.prefix}-x2`, 'til x =', undefined, { math: true, key: 'x2' });
     body.append(pair(x1Field, x2Field), symbolBar(x1Field.input));
-    const q = {
-      lastRate: null,
+    return {
       run: () => runFunctionQuestion(env, 'snittvekst', {
         prepare() {
           const { value: x1, shown: s1 } = x1Field.readEcho();
@@ -37,23 +36,21 @@ registerQuestion({
           const y2 = ggb.value(`${name}(${x2})`);
           const bad = [[s1, y1], [s2, y2]].find(([, y]) => !Number.isFinite(y));
           viewFunctions([name], fn.domain.lo, fn.domain.hi, { extraXs: bad ? [] : [x1, x2] });
-          q.lastRate = null;
           if (bad) return { note: notDefinedAt(bad[0]) };
           const v = averageRate(x1, y1, x2, y2);
           if (!Number.isFinite(v)) return false;
           // Symbolic points (x, f(x)), so they follow f, and the line through them.
-          const [p1, p2] = freeIndexed('P', 2);
+          const [p1, p2] = pointLabels(2);
           ggb.cmd(pointOnGraph(p1, name, x1));
           ggb.cmd(pointOnGraph(p2, name, x2));
           const line = freeLabel('s');
           ggb.cmd(`${line}=Line(${p1}, ${p2})`);
           created.push(p1, p2, line);
-          q.lastRate = v;
-          return { sentence: averageRateSentence({ x1: s1, x2: s2, v, d, Y: fn.Y }) };
+          env.record({ rate: v });
+          return { sentence: averageRateSentence({ x1: s1, x2: s2, v, d, Y: fn.Y, name, y1, y2 }) };
         },
       }),
     };
-    return q;
   },
 });
 
@@ -81,9 +78,7 @@ registerQuestion({
     const xField = numberField(`${env.prefix}-x0`, 'x =', undefined, { math: true, key: 'x0' });
     xField.el.append(symbolBar(xField.input));
     body.append(xField.el);
-    const q = {
-      lastRate: null,
-      lastTangent: null,
+    return {
       run: () => runFunctionQuestion(env, 'momentan', {
         prepare() {
           const { value: x0, shown } = xField.readEcho();
@@ -91,8 +86,6 @@ registerQuestion({
           return { x0, shown };
         },
         act({ name, fn, p: { x0, shown }, d, created }) {
-          q.lastRate = null;
-          q.lastTangent = null;
           const y0 = ggb.value(`${name}(${x0})`);
           const v = ggb.value(`${name}'(${x0})`);
           const kink = hasKink(name, x0, y0);
@@ -100,18 +93,16 @@ registerQuestion({
           viewFunctions([name], fn.domain.lo, fn.domain.hi, { extraXs: Number.isFinite(y0) ? [x0] : [] });
           if (!Number.isFinite(y0)) return { note: notDefinedAt(shown) };
           if (!ok) return { note: `Funksjonen har ingen bestemt momentan vekstfart i x = ${echoValue(shown)}.` };
-          const point = freeLabel('T');
+          const point = pointLabel();
           ggb.cmd(pointOnGraph(point, name, x0));
           const tangent = freeLabel('t');
           ggb.cmd(`${tangent}=Tangent(${x0}, ${name})`);
           created.push(point, tangent);
           if (!ggb.exists(tangent) || !ggb.getApplet().isDefined(tangent)) return false;
-          q.lastRate = v;
-          q.lastTangent = tangent;
-          return { sentence: instantRateSentence({ x0: shown, v, d, Y: fn.Y }) };
+          env.record({ rate: v, tangent });
+          return { sentence: instantRateSentence({ x0: shown, v, d, Y: fn.Y, name }) };
         },
       }),
     };
-    return q;
   },
 });

@@ -8,7 +8,7 @@ import { getDecimals } from '../settings.js';
 import { parseEquation, equationLabels } from '../../lib/equations.js';
 import { pointViewBox } from '../../lib/commands.js';
 import { equationSystemSentence } from '../../lib/sentences.js';
-import { freeLabel } from './graph.js';
+import { pointLabel } from './shared.js';
 
 export const NO_UNIQUE = 'Likningene har ingen entydig løsning.';
 const NOT_A_LINE = (n) => `Likning ${n} er ikke en rett linje. Bruk bare x og y uten potenser, f.eks. 2x + 2y = 1496.`;
@@ -36,10 +36,8 @@ registerQuestion({
     f2.append(symbolBar(eq1));
     body.append(f1, f2, field('Hva er x?', xName), field('Hva er y?', yName));
 
-    const q = {
-      lastSolution: null,
+    return {
       async run() {
-        q.lastSolution = null;
         const parsed = [parseEquation(eq1.value, 1), parseEquation(eq2.value, 2)];
         const bad = parsed.find((r) => r.error);
         if (bad) { env.err.show(bad.error); return false; }
@@ -55,7 +53,7 @@ registerQuestion({
           if (ggb.cmdFailureCount() !== failures) return false;
           const notLine = labels.findIndex((l) => ggb.getApplet().getObjectType(l) !== 'line');
           if (notLine >= 0) { message = NOT_A_LINE(notLine + 1); return false; }
-          const point = freeLabel('S');
+          const point = pointLabel();
           const got = ggb.cmdLabels(`${point}=Intersect(${labels[0]}, ${labels[1]})`);
           if (ggb.cmdFailureCount() !== failures) return false;
           const s = ggb.xy(got[0] || point);
@@ -71,13 +69,12 @@ registerQuestion({
           if (message) env.err.show(message);
           return false;
         }
-        q.lastSolution = out;
+        env.record({ solution: out });
         const xn = xName.value.trim();
         const yn = yName.value.trim();
         env.show(equationSystemSentence({ x: out.x, y: out.y, d, xName: xn, yName: yn }));
         return true;
       },
     };
-    return q;
   },
 });

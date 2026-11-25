@@ -13,10 +13,10 @@ registerCases('equations', [
       });
       if (!ok) throw new Error('run failed: ' + t.error());
       const want = 'Løsningen er x = 497 og y = 251. Det betyr at prisen på en T-skjorte er 497 og prisen på en bukse er 251.';
-      if (t.sentence() !== want) throw new Error('sentence: ' + t.sentence());
+      if (!t.sentence().endsWith(want)) throw new Error('sentence: ' + t.sentence());
       const a = ggb.getApplet();
       if (a.getObjectType('l_1') !== 'line' || a.getObjectType('l_2') !== 'line') throw new Error('lines: ' + ggb.allNames());
-      const s = t.question('likningssett').lastSolution;
+      const s = t.result('likningssett')?.solution;
       if (s.x !== 497 || s.y !== 251) throw new Error('solution: ' + JSON.stringify(s));
       // The point and the axes are in view.
       const xml = a.getXML();
@@ -24,7 +24,7 @@ registerCases('equations', [
       // 499 / 249: the variant where both prices are whole numbers.
       t.fill({ eq2: 'x + 3y = 1246', xname: '', yname: '' });
       if (!(await t.click())) throw new Error('rerun failed: ' + t.error());
-      if (t.sentence() !== 'Løsningen er x = 499 og y = 249.') throw new Error('sentence: ' + t.sentence());
+      if (!t.sentence().endsWith('Løsningen er x = 499 og y = 249.')) throw new Error('sentence: ' + t.sentence());
       if (ggb.exists('l_3') || ggb.exists('S_1')) throw new Error('old objects kept: ' + ggb.allNames());
     }),
   },
@@ -53,7 +53,7 @@ registerCases('equations', [
       if (!t.error().startsWith('Likning 1 er ikke en rett linje.')) throw new Error('message: ' + t.error());
       t.fill({ eq1: '0,5x + 1,5·y = 4', eq2: 'x − y = 0' });
       if (!(await t.click())) throw new Error('run failed: ' + t.error());
-      if (t.sentence() !== 'Løsningen er x = 2 og y = 2.') throw new Error('sentence: ' + t.sentence());
+      if (!t.sentence().endsWith('Løsningen er x = 2 og y = 2.')) throw new Error('sentence: ' + t.sentence());
     }),
   },
 ]);

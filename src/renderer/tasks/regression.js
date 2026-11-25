@@ -1,18 +1,21 @@
-// Question 10 "Finn modell fra tabell (regresjon)": x/y table -> spreadsheet cells, list liste1, fitted
+// Question 10 "Regresjonsanalyse (finn modell fra tabell)": x/y table -> spreadsheet cells, list liste1, fitted
 // model and its graph. The model's name and the axis names come from section 1.
 import * as ggb from '../ggb.js';
 import * as runTracker from '../runTracker.js';
 import { registerQuestion } from '../tasks.js';
-import { safeRun, applyAxisLabels, showView } from '../ui.js';
 import {
-  createDataTable, mayWriteCells as mayWrite, cellsOf, takeCells, scrollSpreadsheetToA1, settle,
+  createDataTable, mayWriteCells as mayWrite, cellsOf, takeCells, hideCells, scrollSpreadsheetToA1, settle,
 } from '../sheet.js';
 import { getDecimals } from '../settings.js';
-import { displayExpression } from '../../lib/format.js';
-import { regressionCells, regressionList, fit, viewBox } from '../../lib/commands.js';
+import { displayExpression, formatExact } from '../../lib/format.js';
+import { regressionCells, regressionList, fit, modelViewBox } from '../../lib/commands.js';
 import { regressionSentence } from '../../lib/sentences.js';
-import { eligibleModels, chooseModel, r2Summary } from '../../lib/models.js';
-import { ownFunctionName, newFunctionName, FN_ID } from './graph.js';
+import {
+  eligibleModels, chooseModel, r2Summary, xStart, shiftRows, turnsInside,
+} from '../../lib/models.js';
+import { h, safeRun, applyAxisLabels, showView } from '../ui.js';
+import { MODEL_ICONS, icon } from '../icons.js';
+import { ownFunctionName, newFunctionName, freeLabel, FN_ID } from './shared.js';
 
 const LIST_BASE = 'liste1';
 const TRIAL_BASE = 'hexTrial';
@@ -24,13 +27,22 @@ const MODELS = [
   ['andregrad', 'Andregrad (y = ax² + bx + c)'],
   ['potens', 'Potens (y = a · xᵇ)'],
 ];
+// What each model is for, under its name in the model list.
+const MODEL_HINTS = {
+  [AUTO]: 'HexGebra prøver alle og velger den som passer best',
+  'lineær': 'Fast økning per x, «lineær modell», rett linje',
+  eksponentiell: 'Fast prosent per x, «vekstfaktor», «eksponentiell»',
+  andregrad: 'Har et toppunkt eller bunnpunkt, «andregradsfunksjon»',
+  potens: 'Formen a · xᵇ, «potensfunksjon»',
+};
 export const AUTO_FAILED = 'Fant ingen modell som passer automatisk. Velg en modell i listen.';
 
 // Auto mode: fits every model the data allows under a temporary name, reads R² from GeoGebra
 // (RSquare) and deletes the trial fit again. A trial GeoGebra refuses is skipped, not a failure.
 function trialFits(list, rows) {
   const results = [];
-  for (const m of eligibleModels(rows)) {
+  // Andregrad only when the points turn inside the table (see models.turnsInside).
+  for (const m of eligibleModels(rows).filter((k) => k !== 'andregrad' || turnsInside(rows))) {
     const trial = freeLabel(TRIAL_BASE);
     let r2 = NaN;
     if (ggb.tryCmd(fit(trial, list, m))) {
@@ -42,15 +54,11 @@ function trialFits(list, rows) {
   return results;
 }
 
-function freeLabel(base) {
-  if (!ggb.exists(base)) return base;
-  for (let i = 1; ; i++) if (!ggb.exists(`${base}_${i}`)) return `${base}_${i}`;
-}
-
 export const OVERWRITE_QUESTION = 'Regnearket har allerede tall i kolonne A/B. Vil du erstatte dem?';
 const NOTHING_DONE = 'Ingenting ble endret i GeoGebra. Sjekk feltene og prøv igjen.';
 export const NOT_REPLACED = 'Ingenting ble endret. Tallene i kolonne A/B står som før.';
 export const SHOW_WINDOW_LABEL = 'Vis regresjonsvinduet';
+export const tinyStart = (x0) => `Startverdien i modellen er verdien når x = 0, og den er så liten at den vises som 0. Kryss av for «Regn x fra ${formatExact(x0)}».`;
 const TRIAL_LIST = 'hexTrialListe';
 // The model in GeoGebra's Regression enum, and the name its "Regresjonsmodell" list shows (nb).
 const GGB_REGRESSION = { 'lineær': 'LINEAR', eksponentiell: 'GROWTH', andregrad: 'POLY', potens: 'POW' };
@@ -60,38 +68,88 @@ const windowFailed = (n) => `Klarte ikke å åpne regresjonsvinduet. Marker A1:B
 
 export { scrollSpreadsheetToA1 };
 
-function el(tag, props = {}, ...kids) {
-  const e = document.createElement(tag);
-  Object.assign(e, props);
-  e.append(...kids);
-  return e;
-}
-
 export function createRegressionForm(container, env, formId = 'regresjon') {
   const err = env.err;
-  const model = el('select', { id: `${env.prefix}-model` });
+  const model = h('select', { id: `${env.prefix}-model` });
   model.dataset.field = 'model';
   for (const [v, t] of MODELS) model.add(new Option(t, v));
-  const modelField = el('div', { className: 'field' }, el('label', { htmlFor: model.id, textContent: 'Modell' }), model);
+  // The models as a list with a small curve each; the select (hidden) holds the choice.
+  model.hidden = true;
+  const options = MODELS.map(([v, t]) => {
+    const [name, formula] = t.split(/ \((.*)\)$/);
+    const btn = h('button', { type: 'button', className: 'model-option', role: 'radio' },
+      h('span', { className: 'model-text' },
+        h('span', { className: 'model-name', textContent: formula ? `${name} (${formula})` : name }),
+        h('span', { className: 'model-hint', textContent: MODEL_HINTS[v] })),
+      icon(MODEL_ICONS[v === AUTO ? 'auto' : v], 'icon model-icon'));
+    btn.dataset.model = v;
+    btn.addEventListener('click', () => { model.value = v; syncModel(); });
+    return btn;
+  });
+  function syncModel() {
+    for (const b of options) {
+      const on = b.dataset.model === model.value;
+      b.classList.toggle('selected', on);
+      b.setAttribute('aria-checked', String(on));
+    }
+  }
+  const picker = h('div', { className: 'model-list', role: 'radiogroup' }, ...options);
+  picker.setAttribute('aria-label', 'Modell');
+  const modelField = h('div', { className: 'field' }, h('label', { textContent: 'Modell' }), picker, model);
+  syncModel();
 
-  const r2Line = el('div', { className: 'r2-line' });
+  const r2Line = h('div', { className: 'r2-line' });
   const data = createDataTable({ prefix: env.prefix, err });
   const { setRows, getRows, applyPaste } = data;
 
-  // Returns {rows} or {error}. Rows where both cells are empty are ignored.
+  // x-values far from 0 (years): "Regn x fra 2010" counts x from the first x-value, the way the exam
+  // does it. It is only shown for such tables, ticked at first; unticked, the x-values go into
+  // GeoGebra as they are, as in GeoGebra itself.
+  const shift = h('input', { type: 'checkbox', id: `${env.prefix}-shift`, checked: true });
+  shift.dataset.field = 'shift';
+  const shiftText = h('span');
+  const shiftRow = h('label', { className: 'check-row', htmlFor: shift.id, hidden: true }, shift, shiftText);
+  const shiftHint = h('div', { className: 'hint', hidden: true });
+  function refreshShift() {
+    const v = data.validate(2);
+    const x0 = v.error ? null : xStart(v.rows);
+    shiftRow.hidden = x0 === null;
+    shiftHint.hidden = x0 === null;
+    if (x0 === null) return;
+    shiftText.textContent = `Regn x fra ${formatExact(x0)}`;
+    shiftHint.textContent = `x = 0 blir ${formatExact(x0)}, så x er antall år (eller perioder) etter ${formatExact(x0)}, slik oppgavene ofte sier. Uten krysset brukes tallene i tabellen som de er.`;
+  }
+
+  // Returns {rows, from} or {error}: rows as they go into the spreadsheet (x counted from `from` when
+  // "Regn x fra" is ticked, else from is null). Rows where both cells are empty are ignored.
   function validate(m) {
     // Auto needs 2 rows; models the data does not allow are skipped there instead of refused.
     const v = data.validate(m === 'andregrad' ? 3 : 2);
     if (v.error) return v;
-    const { rows } = v;
+    refreshShift();
+    const start = xStart(v.rows);
+    const from = start !== null && shift.checked ? start : null;
+    const rows = from === null ? v.rows : shiftRows(v.rows, from);
     if (m === 'eksponentiell' && rows.some(([, y]) => !(y > 0))) return { error: 'Eksponentiell modell krever at alle y-verdier er større enn 0.' };
-    if (m === 'potens' && rows.some(([x, y]) => !(x > 0 && y > 0))) return { error: 'Potensmodell krever at alle x- og y-verdier er større enn 0.' };
-    return { rows };
+    if (m === 'potens' && rows.some(([x, y]) => !(x > 0 && y > 0))) {
+      return { error: from === null ? 'Potensmodell krever at alle x- og y-verdier er større enn 0.' : `Potensmodell krever at alle x-verdier er større enn 0. Fjern krysset for «Regn x fra ${formatExact(from)}».` };
+    }
+    return { rows, from, start };
   }
 
-  const showBtn = el('button', { type: 'button', className: 'secondary-btn', textContent: SHOW_WINDOW_LABEL });
+  const showBtn = h('button', { type: 'button', className: 'secondary-btn', textContent: SHOW_WINDOW_LABEL });
   showBtn.dataset.action = 'regression-window';
-  const form = { run, showWindow, setRows, getRows, applyPaste, setModel: (v) => { model.value = v; }, lastWindow: null, lastShow: Promise.resolve(false) };
+  data.table.addEventListener('input', refreshShift);
+  // A paste fills the table without input events.
+  data.pasteField.addEventListener('click', (e) => { if (e.target.tagName === 'BUTTON') refreshShift(); });
+  const form = {
+    run,
+    showWindow,
+    setRows: (rows) => { setRows(rows); refreshShift(); },
+    getRows,
+    applyPaste: () => { const ok = applyPaste(); refreshShift(); return ok; },
+    setShift: (on) => { shift.checked = on; },
+    setModel: (v) => { model.value = v; syncModel(); }, lastWindow: null, lastShow: Promise.resolve(false) };
 
   // Cells A1..Bn this form did not make (typed by hand, from an opened file or from another question)
   // and the other table questions' tables are only replaced after asking (OVERWRITE_QUESTION for
@@ -107,6 +165,8 @@ export function createRegressionForm(container, env, formId = 'regresjon') {
     if (!takeCells(formId, cellsOf(cells))) return false;
     for (const c of cells) ggb.cmd(c);
     runTracker.claim(formId, cellsOf(cells));
+    // The cells are in the spreadsheet; the algebra view shows only the list and the model.
+    hideCells(cellsOf(cells));
     return true;
   }
 
@@ -121,6 +181,9 @@ export function createRegressionForm(container, env, formId = 'regresjon') {
       return ok;
     });
   }
+
+  // The table and model of the last run's answer (see showWindowInner).
+  let lastRun = null;
 
   async function showWindowInner() {
     const m = model.value;
@@ -164,8 +227,10 @@ export function createRegressionForm(container, env, formId = 'regresjon') {
       if (noModel) err.show(AUTO_FAILED);
       return false;
     }
-    // The cells (and the form's list) were rewritten: the remembered answer of question 10 is stale.
-    env.clearSentence();
+    // The cells (and the form's list) were rewritten: the remembered answer of question 10 is stale,
+    // unless they hold the same table with the same model as that answer (the window is then only
+    // opened to show the method, e.g. for a screenshot).
+    if (JSON.stringify([rows, m]) !== lastRun) env.clearSentence();
     const opened = await ggb.openTwoVarAnalysis(rows.length);
     if (!opened.ok) {
       // A window left open on other cells would mislead: it is closed (the spreadsheet stays).
@@ -193,7 +258,7 @@ export function createRegressionForm(container, env, formId = 'regresjon') {
       err.show(v.error);
       return false;
     }
-    const rows = v.rows;
+    const { rows, from, start } = v;
     const d = getDecimals();
     const { X, Y } = env.fn.names();
     const wanted = newFunctionName(err, formId, { read: () => ({ kind: 'new' }) }, env.fn.nameField);
@@ -249,9 +314,8 @@ export function createRegressionForm(container, env, formId = 'regresjon') {
         summary: auto ? r2Summary(results, chosen) : '',
       };
 
-      const xs = rows.map((r) => r[0]);
-      const box = viewBox(Math.min(...xs), Math.max(...xs), rows.map((r) => r[1]));
-      showView(box);
+      // The data, the model across the whole picture and the axes where 0 is near the data.
+      showView(modelViewBox(rows, (x) => ggb.value(`${name}(${x})`)), { edges: true });
     });
     if (!ok) {
       if (noModel) err.show(AUTO_FAILED);
@@ -259,21 +323,33 @@ export function createRegressionForm(container, env, formId = 'regresjon') {
     }
     // The pane lays out and scrolls asynchronously after the perspective switch, so reset it afterwards.
     await settle();
+    // A compact spreadsheet (just the rows of the table) under the algebra view, the graph large.
+    try { await ggb.compactTableLayout(rows.length, 2); } catch (e) { console.error(e); }
     scrollSpreadsheetToA1();
     r2Line.textContent = out.summary;
-    env.show(regressionSentence({ expr: out.expr, name: out.name, model: out.model, X, Y, r2: out.r2, bestR2: out.bestR2 }), [out.name]);
+    env.show(regressionSentence({ expr: out.expr, name: out.name, model: out.model, X, Y, r2: out.r2, bestR2: out.bestR2, from }), [out.name]);
+    lastRun = JSON.stringify([rows, m]);
+    // Unticked, a growth model fitted to years has a start value (the value in year 0) too small to show.
+    if (from === null && start !== null && /=\s*-?0 ·/.test(out.expr)) err.show(tinyStart(start));
     return true;
   }
 
-  container.append(modelField, data.table, data.tableBar, data.addBtn, showBtn, data.pasteField, r2Line);
+  // The wizard (wizard.js) shows these in two steps: the table, then the model.
+  const tableStep = [data.table, data.tableBar, data.addBtn, data.pasteField, shiftRow, shiftHint];
+  for (const el of tableStep) el.dataset.wizardStep = 'Skriv inn tabellen';
+  data.table.dataset.wizardHint = 'Skriv x-verdiene i venstre kolonne og y-verdiene i høyre, slik tabellen i oppgaven er. Du kan også lime inn hele tabellen i feltet «Lim inn fra tabell».';
+  for (const el of [modelField, showBtn, r2Line]) el.dataset.wizardStep = 'Hvilken modell?';
+  modelField.dataset.wizardHint = 'Står det i oppgaven hvilken modell du skal bruke (f.eks. «på formen a · xᵇ»), velg den. Ellers velger HexGebra modellen som passer best.';
+  container.append(...tableStep, modelField, showBtn, r2Line);
   return form;
 }
 
 registerQuestion({
   id: 'regresjon',
   n: 10,
-  title: 'Finn modell fra tabell (regresjon)',
+  title: 'Regresjonsanalyse (finn modell fra tabell)',
   example: 'Bruk regresjon til å finne en modell',
   section1: 'names',
+  owners: { regresjon: 'modellen fra regresjonen (spørsmål 10)' },
   create(body, env) { return createRegressionForm(body, env, 'regresjon'); },
 });

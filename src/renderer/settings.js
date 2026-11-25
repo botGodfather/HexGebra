@@ -13,3 +13,14 @@ export function getDecimals() {
 export function saveDecimals(n) {
   try { localStorage.setItem(KEY, String(n)); } catch { /* ignore */ }
 }
+
+// The axis tip in the header ("Tips: Hold inne Shift ..."): shown until the student hides it.
+const TIP_KEY = 'hexgebra.axisTipHidden';
+
+export function getTipHidden() {
+  try { return localStorage.getItem(TIP_KEY) === '1'; } catch { return false; }
+}
+
+export function saveTipHidden(hidden) {
+  try { localStorage.setItem(TIP_KEY, hidden ? '1' : '0'); } catch { /* ignore */ }
+}

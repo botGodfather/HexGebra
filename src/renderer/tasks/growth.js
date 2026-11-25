@@ -11,7 +11,7 @@ import { factorFromPercent, valueAfter, percentChange } from '../../lib/growth.j
 import { formatExact } from '../../lib/format.js';
 import { viewBox, growthFunction } from '../../lib/commands.js';
 import { growthFactorSentence, valueAfterSentence, percentChangeSentence } from '../../lib/sentences.js';
-import { resolveFunction, newFunctionName } from './graph.js';
+import { resolveFunction, newFunctionName } from './shared.js';
 
 const SAMPLES = 50;
 export const NOTHING_FILLED = 'Fyll ut minst én av de tre delene.';
@@ -74,6 +74,15 @@ export function createGrowthForm(container, env, formId = 'vekst') {
   const toField = numberField(`${p}-to`, 'Til', undefined, { key: 'to' });
   s3.append(fromField.el, toField.el);
 
+  // The wizard (wizard.js) shows each part as its own step.
+  ctx.el.dataset.wizardStep = 'Hva betyr x og y?';
+  ctx.el.dataset.wizardHint = 'Valgfritt: hva perioden (x) og verdien (y) står for, f.eks. «år» og «kroner». Fyll ut bare de delene oppgaven spør om; tomme deler hoppes over.';
+  s1.dataset.wizardStep = 'Prosent til vekstfaktor';
+  s1.dataset.wizardHint = 'F.eks. «prisen øker med 4 %»: skriv 4 og velg Økning. La feltet stå tomt hvis oppgaven ikke spør om dette.';
+  s2.dataset.wizardStep = 'Verdi etter n perioder';
+  s2.dataset.wizardHint = 'F.eks. «300 kr settes inn med vekstfaktor 1,04 i 5 år»: startverdi 300, vekstfaktor 1,04 og 5 perioder. Kryss av for «Tegn graf» for å få grafen i GeoGebra.';
+  s3.dataset.wizardStep = 'Prosentvis endring';
+  s3.dataset.wizardHint = 'F.eks. «prisen gikk fra 200 til 250 kr»: skriv 200 i «Fra» og 250 i «Til».';
   container.append(ctx.el, s1, s2, s3);
 
   // The factor section 1 last wrote into the factor field. Section 1 only overwrites the field while
@@ -185,5 +194,6 @@ registerQuestion({
   title: 'Vekstfaktor og prosent',
   example: 'Vekstfaktor, verdi etter n år, prosentvis endring',
   section1: 'off',
+  owners: { vekst: 'grafen i spørsmål 13' },
   create(body, env) { return createGrowthForm(body, env, 'vekst'); },
 });

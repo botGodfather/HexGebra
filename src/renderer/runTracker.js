@@ -41,6 +41,7 @@ export function ensureSession() {
 // so that a rerun redefines it in place and dependents elsewhere keep working.
 export function begin(formId) {
   ensureSession();
+  try { ggb.applyDefaults(); } catch (e) { console.error(e); }
   const keep = owned.get(formId);
   for (const l of labels.get(formId) || []) {
     if (l === keep) continue;
@@ -51,6 +52,8 @@ export function begin(formId) {
 
 export function record(formId, list) {
   labels.set(formId, (labels.get(formId) || []).concat(list));
+  // The form's points show their name and value (see ggb.applyDefaults).
+  for (const l of list) ggb.showNameAndValue(l);
 }
 
 // Records list as formId's own and takes them away from every other form (spreadsheet cells that

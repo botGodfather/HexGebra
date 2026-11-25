@@ -15,7 +15,7 @@ Første gang du starter den, kan Windows vise «Windows beskyttet PC-en». Velg 
 
 ## Hva den kan
 
-**1 · Funksjonen fra oppgaven:** y = f(x), navn på funksjonen (f.eks. K), fra x / til x og navn på aksene.
+**1 · Funksjonen fra oppgaven:** f(x), navn på funksjonen (f.eks. K), fra x / til x og navn på aksene.
 
 **2 · Hva spør oppgaven om?** 14 spørsmålstyper, valgt ut etter hva som faktisk kommer på 1P-eksamen:
 
@@ -23,18 +23,20 @@ Første gang du starter den, kan Windows vise «Windows beskyttet PC-en». Velg 
 |---|---|---|
 | 1 | Tegn grafen | Tegner f på intervallet og zoomer riktig |
 | 2 | Finn y-verdien når x = … | Lager linjen x = a og skjæringspunktet med grafen |
-| 3 | Når er y = f(x) lik …? | Lager linjen y = k og skjæringspunktene (eller løser f(x) = g(x)) |
+| 3 | Når er f(x) lik …? | Lager linjen y = k og skjæringspunktene (eller løser f(x) = g(x)) |
 | 4 | Når er f(x) over/under …? | Finner intervallene og hvor lange de er |
 | 5 | Høyeste / laveste verdi | Toppunkt, bunnpunkt og største/minste verdi i endepunktene |
 | 6 | Gjennomsnittlig vekstfart | Linjen gjennom to punkter og stigningstallet |
 | 7 | Momentan vekstfart | Tangenten og stigningstallet i punktet |
 | 8 | Når er to grafer like? | Skjæringspunktene mellom f og g |
 | 9 | Funksjon fra to punkter | Lineær (stigningstall, konstantledd) og/eller eksponentiell (vekstfaktor, prosent) |
-| 10 | Finn modell fra tabell (regresjon) | Fyller regnearket og velger beste modell etter R². Har også en knapp som åpner GeoGebras regresjonsvindu |
+| 10 | Regresjonsanalyse (finn modell fra tabell) | Fyller regnearket og velger beste modell etter R². Har også en knapp som åpner GeoGebras regresjonsvindu |
 | 11 | Er modellen god? Gyldighetsområde | Tabell med x, data, modell og avvik, pluss forslag til svarsetninger |
 | 12 | Systematisk oversikt (regneark) | Regneark med ekte formler, der raden med størst/minst verdi er markert |
 | 13 | Vekstfaktor og prosent | Vekstfaktor, verdi etter n perioder og prosentvis endring |
 | 14 | To ukjente (likningssett) | Skjæringspunktet mellom to linjer |
+
+**Veiviser (steg for steg):** HexGebra åpner med tre store valg: «Funksjonen står i oppgaven», «Regresjon: tabell med tall» og «To ukjente». For en funksjon skriver du den inn, sjekker ledd for ledd at den stemmer med oppgaven, skriver start og slutt og aksetitler, og grafen tegnes. Deretter velger du hva hver deloppgave spør om, og fyller bare inn det ene som trengs (f.eks. x = 5). Etter hver kjøring, også fra sidepanelet, kommer «Ferdig»-vinduet med svarteksten og knappene «Kopier teksten» og «Ta skjermbilde». Teksten limes inn i Word med svaret understreket. Alle 14 oppgavetypene ligger bak en lenke i første vindu.
 
 **Annet:**
 - «Gjør det i GeoGebra» gir svarsetninger med desimalkomma og valgfritt antall desimaler. Hver setning har en «Kopier»-knapp.

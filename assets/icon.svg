@@ -1,4 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <polygon points="256,28 453,142 453,370 256,484 59,370 59,142" fill="#1e6b5c"/>
-  <text x="256" y="256" text-anchor="middle" dominant-baseline="central" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="250" fill="#ffffff">H</text>
+  <!-- The Hexline frame (same geometry and gradient as the Autoclicker and the recorder), with a
+       large white H for HexGebra in the middle. -->
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="135" y1="135" x2="400" y2="400">
+      <stop offset="0" stop-color="#ab8eff"/>
+      <stop offset="1" stop-color="#6237e9"/>
+    </linearGradient>
+  </defs>
+  <polygon points="256.0,64.0 422.3,160.0 422.3,352.0 256.0,448.0 89.7,352.0 89.7,160.0" fill="url(#g)" stroke="url(#g)" stroke-width="76" stroke-linejoin="round"/>
+  <polygon points="256.0,108.0 384.2,182.0 384.2,330.0 256.0,404.0 127.8,330.0 127.8,182.0" fill="none" stroke="#ffffff" stroke-opacity="0.32" stroke-width="14" stroke-linejoin="round"/>
+  <text x="256" y="262" text-anchor="middle" dominant-baseline="central" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="230" fill="#ffffff">H</text>
 </svg>

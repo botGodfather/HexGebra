@@ -13,8 +13,8 @@ import { defineFunction, growthFunction } from '../../lib/commands.js';
 import { linearFromPoints, exponentialFromPoints } from '../../lib/twoPoints.js';
 import { linearPointsSentence, exponentialPointsSentence } from '../../lib/sentences.js';
 import {
-  ownFunctionName, newFunctionName, viewFunctions, freeIndexed, FN_ID,
-} from './graph.js';
+  ownFunctionName, newFunctionName, viewFunctions, pointLabels, FN_ID,
+} from './shared.js';
 
 export const ID = 'topunkt';
 // The second function of "Begge" is owned under its own id.
@@ -28,6 +28,7 @@ registerQuestion({
   title: 'Funksjon fra to punkter',
   example: 'Fra 290 000 til 340 000 på 8 måneder',
   section1: 'names',
+  owners: { [ID]: 'funksjonen fra to punkter (spørsmål 9)', [ID_2]: 'funksjonen fra to punkter (spørsmål 9)' },
   create(body, env) {
     const p = env.prefix;
     const fields = [
@@ -42,10 +43,8 @@ registerQuestion({
     body.append(pair(fields[0], fields[1]), pair(fields[2], fields[3]), symbolBar(fields[0].input),
       h('div', { className: 'field' }, h('label', { htmlFor: model.id, textContent: 'Modell' }), model));
 
-    const q = {
-      lastFunctions: null,
+    return {
       async run() {
-        q.lastFunctions = null;
         const err = env.err;
         const vals = fields.map((f) => f.readEcho());
         if (vals.some((v) => !Number.isFinite(v.value))) { err.show(POINTS_MISSING); return false; }
@@ -87,7 +86,7 @@ registerQuestion({
             ggb.del(second);
           }
           if (ggb.cmdFailureCount() !== failures || out.some((n) => !ggb.isFunction(n))) return false;
-          const pts = freeIndexed('P', 2);
+          const pts = pointLabels(2);
           ggb.cmd(`${pts[0]}=(${ggbNumber(x1)}, ${ggbNumber(y1)})`);
           ggb.cmd(`${pts[1]}=(${ggbNumber(x2)}, ${ggbNumber(y2)})`);
           runTracker.record(ID, pts.filter(ggb.exists));
@@ -97,7 +96,7 @@ registerQuestion({
           return true;
         });
         if (!ok) return false;
-        q.lastFunctions = names;
+        env.record({ functions: names });
         const pts = { x1: shown[0], y1: shown[1], x2: shown[2], y2: shown[3], d, X, Y };
         const sentences = kinds.map((k, i) => (k === 'lineær'
           ? linearPointsSentence({ ...pts, ...made[k], name: names[i] })
@@ -109,6 +108,5 @@ registerQuestion({
         return true;
       },
     };
-    return q;
   },
 });
