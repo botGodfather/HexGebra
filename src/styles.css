@@ -12,7 +12,16 @@ body { display: flex; }
 /* In the sidebar hidden always hides, also elements whose class sets a display (e.g. .field is flex). */
 #sidebar [hidden] { display: none !important; }
 #ggb { flex: 1; min-width: 0; height: 100%; position: relative; overflow: hidden; }
-#ggb .ggb-error { padding: 24px; color: var(--error); font-size: 16px; }
+#ggb .ggb-error { padding: 24px; color: var(--text); font-size: 15px; display: flex; flex-direction: column; gap: 10px; max-width: 460px; }
+#ggb .ggb-error-title { color: var(--error); font-size: 18px; font-weight: 700; }
+#ggb .ggb-error button { align-self: flex-start; font: inherit; padding: 8px 14px; border-radius: 5px; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 700; cursor: pointer; }
+#ggb .ggb-error-tip { font-size: 13px; color: var(--text-muted); }
+/* "Starter GeoGebra …" while GeoGebra loads (ggb.js). */
+#ggb .ggb-loading { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: var(--bg); text-align: center; padding: 24px; }
+#ggb .ggb-spinner { width: 36px; height: 36px; border-radius: 50%; border: 4px solid var(--accent-soft); border-top-color: var(--accent); animation: ggb-spin 0.9s linear infinite; }
+#ggb .ggb-loading-text { font-size: 17px; font-weight: 600; color: var(--text); }
+#ggb .ggb-loading-more { font-size: 14px; color: var(--text-muted); max-width: 420px; }
+@keyframes ggb-spin { to { transform: rotate(360deg); } }
 #sidebar {
   flex: 0 0 380px; width: 380px; height: 100%; box-sizing: border-box; padding: 10px 12px 0;
   border-left: 1px solid var(--border); background: var(--bg-side); overflow-y: auto; overflow-x: hidden;
@@ -192,3 +201,19 @@ body { display: flex; }
 #sidebar .chip:hover { background: #e4dcff; border-color: var(--accent); }
 #sidebar .wizard-window { width: 100%; margin-top: 8px; padding: 8px; border-radius: 5px; border: 1px solid var(--accent); background: var(--accent-soft); color: #3d2a99; font-weight: 600; }
 #sidebar .wizard-window:hover { background: #e4dcff; }
+
+/* The sidebar pulled in (app.js): only «Ta skjermbilde» is left, GeoGebra gets the rest. */
+:root { --side-w: 380px; --side-w-collapsed: 146px; }
+body.sidebar-collapsed #sidebar { flex-basis: var(--side-w-collapsed); width: var(--side-w-collapsed); }
+body.sidebar-collapsed #sidebar > :not(.header):not(.wizard-backdrop) { display: none !important; }
+body.sidebar-collapsed #sidebar .header-row > :not(#screenshot) { display: none !important; }
+body.sidebar-collapsed #sidebar .header { border-bottom: 0; }
+body.sidebar-collapsed #sidebar #screenshot { width: 100%; padding: 8px 6px; }
+#sidebar-toggle {
+  position: fixed; top: 50%; right: var(--side-w); z-index: 50; transform: translate(0, -50%);
+  width: 18px; height: 56px; padding: 0; border: 1px solid var(--border-strong); border-right: 0;
+  border-radius: 8px 0 0 8px; background: var(--bg-side); color: var(--accent); font: 700 18px/1 system-ui, sans-serif;
+  cursor: pointer; box-shadow: -2px 0 6px rgba(0, 0, 0, 0.08);
+}
+#sidebar-toggle:hover { background: var(--accent-soft); }
+body.sidebar-collapsed #sidebar-toggle { right: var(--side-w-collapsed); }

@@ -11,7 +11,7 @@ du kan lime inn i Word. Appen virker helt uten internett.
 Den ferdig bygde Windows-versjonen ligger på **[rosvold.dev/hexgebra](https://rosvold.dev/hexgebra)** og krever
 en kode. Koden står ikke her og deles bare privat.
 
-Første gang du starter den, kan Windows vise «Windows beskyttet PC-en». Velg «Mer info» og deretter «Kjør likevel».
+Du laster ned et installasjonsprogram (`HexGebra-Setup.exe`). Det installerer HexGebra i din egen brukermappe, uten administratorrettigheter, og lager snarvei på skrivebordet og i Start-menyen. Etter det starter appen på et par sekunder, også uten internett. Kan Windows vise «Windows beskyttet PC-en» når du kjører installasjonsprogrammet? Velg «Mer info» og deretter «Kjør likevel».
 
 ## Hva den kan
 
@@ -39,6 +39,8 @@ Første gang du starter den, kan Windows vise «Windows beskyttet PC-en». Velg 
 **Veiviser (steg for steg):** HexGebra åpner med tre store valg: «Funksjonen står i oppgaven», «Regresjon: tabell med tall» og «To ukjente». For en funksjon skriver du den inn, sjekker ledd for ledd at den stemmer med oppgaven, skriver start og slutt og aksetitler, og grafen tegnes. Deretter velger du hva hver deloppgave spør om, og fyller bare inn det ene som trengs (f.eks. x = 5). Etter hver kjøring, også fra sidepanelet, kommer «Ferdig»-vinduet med svarteksten og knappene «Kopier teksten» og «Ta skjermbilde». Teksten limes inn i Word med svaret understreket. Alle 14 oppgavetypene ligger bak en lenke i første vindu.
 
 **Annet:**
+- Pilen på kanten av sidepanelet trekker panelet inn, så bare «Ta skjermbilde» står igjen og GeoGebra (og skjermbildene) blir større. Et nytt klikk trekker det ut igjen.
+- Bruker GeoGebra lang tid på å starte, står det «Starter GeoGebra …», og appen venter. Den gir ikke opp av seg selv.
 - «Gjør det i GeoGebra» gir svarsetninger med desimalkomma og valgfritt antall desimaler. Hver setning har en «Kopier»-knapp.
 - «Ta skjermbilde» kopierer GeoGebra-feltet, så du kan lime det rett inn i Word med Ctrl+V.
 - Knapperad med π, x², x³, ^, √, ·, brøk, e, ≤, ≥ og %.
@@ -52,7 +54,7 @@ npm install
 npm run dist
 ```
 
-Windows-exe-en havner i `dist/`: `HexGebra-<versjon>-portable.exe`, og den utpakkede appen i
+Installasjonsprogrammet havner i `dist/`: `HexGebra-Setup-<versjon>.exe`, og den utpakkede appen i
 `dist/win-unpacked/HexGebra.exe`. Det krever internett bare under byggingen, når GeoGebra lastes ned.
 
 ## Tester

@@ -46,6 +46,43 @@ registerCases('layout', [
     },
   },
   {
+    name: 'the loading screen is gone once GeoGebra has started (tilbakemelding 13)',
+    async run() {
+      await ggb.whenReady();
+      if (document.querySelector('#ggb .ggb-loading, #ggb .ggb-error')) throw new Error('loading or error box still shown');
+    },
+  },
+  {
+    name: 'the tab pulls the sidebar in (only «Ta skjermbilde» left, GeoGebra bigger) and out again (tilbakemelding 13)',
+    async run() {
+      await ggb.whenReady();
+      const toggle = document.getElementById('sidebar-toggle');
+      const sidebar = document.getElementById('sidebar');
+      const shot = document.getElementById('screenshot');
+      const wide = document.getElementById('ggb').getBoundingClientRect().width;
+      const was = document.body.classList.contains('sidebar-collapsed');
+      try {
+        if (was) toggle.click();
+        toggle.click();
+        await sleep(600);
+        if (!document.body.classList.contains('sidebar-collapsed')) throw new Error('not collapsed');
+        if (sidebar.getBoundingClientRect().width > 160) throw new Error('sidebar width ' + sidebar.getBoundingClientRect().width);
+        if (shot.offsetParent === null || shot.getBoundingClientRect().width < 100) throw new Error('screenshot button hidden');
+        if (sidebar.querySelector('[data-action="run"]').offsetParent !== null) throw new Error('run button still shown');
+        if (document.getElementById('ggb').getBoundingClientRect().width < wide + 200) throw new Error('GeoGebra not bigger');
+        checkFills('collapsed');
+        if (localStorage.getItem('hexgebra.sidebarCollapsed') !== '1') throw new Error('not remembered');
+        toggle.click();
+        await sleep(600);
+        if (document.body.classList.contains('sidebar-collapsed') || sidebar.querySelector('[data-action="run"]').offsetParent === null) throw new Error('not out again');
+        checkFills('expanded again');
+      } finally {
+        if (document.body.classList.contains('sidebar-collapsed') !== was) toggle.click();
+        await sleep(400);
+      }
+    },
+  },
+  {
     name: 'no GeoGebra error box left open by HexGebra (round 3 review)',
     async run() {
       const left = [...document.querySelectorAll('.dialogComponent, .gwt-DialogBox')].map((e) => e.textContent.slice(0, 60));

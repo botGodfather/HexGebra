@@ -155,6 +155,13 @@ function registerIpc(getWindow) {
     })]);
   });
   ipcMain.handle('hexgebra:isSelftest', () => SELFTEST);
+  // The portable exe unpacks itself to a temporary folder that goes away: it is started again from
+  // the downloaded file (PORTABLE_EXECUTABLE_FILE), the unpacked app from itself.
+  ipcMain.handle('hexgebra:restart', () => {
+    const portable = process.env.PORTABLE_EXECUTABLE_FILE;
+    app.relaunch(portable ? { execPath: portable, args: [] } : undefined);
+    app.exit(0);
+  });
   ipcMain.handle('hexgebra:captureRect', async (e, rect) => {
     const r = {
       x: Math.round(rect.x), y: Math.round(rect.y),

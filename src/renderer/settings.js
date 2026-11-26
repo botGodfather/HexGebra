@@ -24,3 +24,14 @@ export function getTipHidden() {
 export function saveTipHidden(hidden) {
   try { localStorage.setItem(TIP_KEY, hidden ? '1' : '0'); } catch { /* ignore */ }
 }
+
+// The sidebar pulled in (only «Ta skjermbilde» left), remembered between starts.
+const SIDEBAR_KEY = 'hexgebra.sidebarCollapsed';
+
+export function getSidebarCollapsed() {
+  try { return localStorage.getItem(SIDEBAR_KEY) === '1'; } catch { return false; }
+}
+
+export function saveSidebarCollapsed(collapsed) {
+  try { localStorage.setItem(SIDEBAR_KEY, collapsed ? '1' : '0'); } catch { /* ignore */ }
+}

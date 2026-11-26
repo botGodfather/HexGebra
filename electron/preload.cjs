@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('hexgebra', {
   // Plain text and HTML (Word pastes the HTML, e.g. with the answer underlined).
   copyRich: (text, html) => ipcRenderer.invoke('hexgebra:copyRich', String(text), String(html)),
   isSelftest: () => ipcRenderer.invoke('hexgebra:isSelftest'),
+  // Starts the app again (the button when GeoGebra could not start).
+  restart: () => ipcRenderer.invoke('hexgebra:restart'),
   captureRect: (rect) => ipcRenderer.invoke('hexgebra:captureRect', {
     x: rect.x, y: rect.y, width: rect.width, height: rect.height,
   }),

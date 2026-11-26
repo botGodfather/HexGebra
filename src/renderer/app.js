@@ -2,7 +2,7 @@ import {
   loadGeoGebra, newConstruction, setRounding, setMode, getMode, setAxisLabels, setAxesAtEdge, applyDefaults,
 } from './ggb.js';
 import {
-  getDecimals, saveDecimals, getTipHidden, saveTipHidden,
+  getDecimals, saveDecimals, getTipHidden, saveTipHidden, getSidebarCollapsed, saveSidebarCollapsed,
 } from './settings.js';
 import * as runTracker from './runTracker.js';
 import { captureGgb } from './screenshot.js';
@@ -153,6 +153,23 @@ wizardBtn.textContent = 'Steg for steg: åpne veiviseren';
 wizardBtn.addEventListener('click', () => wizard.open());
 
 sidebar.append(header, axisTip, wizardBtn, taskHost);
+
+// The tab on the edge between GeoGebra and the sidebar: it pulls the sidebar in (only «Ta skjermbilde»
+// is left, so GeoGebra and its screenshots get bigger) and out again. Remembered between starts.
+const sideToggle = document.createElement('button');
+sideToggle.type = 'button';
+sideToggle.id = 'sidebar-toggle';
+function setCollapsed(on) {
+  document.body.classList.toggle('sidebar-collapsed', on);
+  sideToggle.textContent = on ? '‹' : '›';
+  sideToggle.title = on ? 'Vis sidepanelet' : 'Skjul sidepanelet (bare «Ta skjermbilde» blir igjen)';
+  sideToggle.setAttribute('aria-label', sideToggle.title);
+  sideToggle.setAttribute('aria-expanded', String(!on));
+  saveSidebarCollapsed(on);
+}
+sideToggle.addEventListener('click', () => setCollapsed(!document.body.classList.contains('sidebar-collapsed')));
+document.body.append(sideToggle);
+setCollapsed(getSidebarCollapsed());
 mountPanel();
 
 // Startup ends with the Flytt (Move) tool active: a restored construction or GeoGebra's own default

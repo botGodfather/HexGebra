@@ -4,7 +4,12 @@ import { withTimeout } from '../lib/timeout.js';
 
 export const GGB_ROOT = 'vendor/geogebra/GeoGebra';
 const CODEBASE = new URL(`../../${GGB_ROOT}/HTML5/5.0/web3d/`, import.meta.url).href;
-const LOAD_TIMEOUT_MS = 30000;
+// GeoGebra can take long to start the first time after a download (the portable exe unpacks itself
+// and Windows Defender scans the new files), so HexGebra waits instead of giving up: after
+// SLOW_AFTER_MS it says it is still starting; only after GIVE_UP_MS (or a real error) it shows an
+// error with a button that starts the app again.
+const SLOW_AFTER_MS = 15000;
+const GIVE_UP_MS = 5 * 60 * 1000;
 
 // Trimmed toolbar (spec goal 3). Mode ids checked with getToolName() in bundle 5.4.937.0:
 // 0 Flytt, 1 Nytt punkt, 2 Linje (gjennom to punkt), 50 Stigning, 5 Skjæring mellom to objekt,
@@ -21,14 +26,46 @@ export function getApplet() {
   return api;
 }
 
-function showError(el) {
+// "Starter GeoGebra …" over the GeoGebra area while it loads.
+function showLoading(el) {
+  const box = document.createElement('div');
+  box.className = 'ggb-loading';
+  const spinner = document.createElement('div');
+  spinner.className = 'ggb-spinner';
+  const text = document.createElement('div');
+  text.className = 'ggb-loading-text';
+  text.textContent = 'Starter GeoGebra …';
+  const more = document.createElement('div');
+  more.className = 'ggb-loading-more';
+  box.append(spinner, text, more);
+  el.append(box);
+  return {
+    slow() {
+      text.textContent = 'GeoGebra starter fortsatt …';
+      more.textContent = 'Første start etter nedlasting kan ta et par minutter, fordi Windows sjekker de nye filene. Vent, så kommer den.';
+    },
+    remove() { box.remove(); },
+  };
+}
+
+// The error when GeoGebra really could not start: what happened and a button that starts again.
+function showError(el, reason) {
   el.innerHTML = '';
   const div = document.createElement('div');
   div.className = 'ggb-error';
-  div.append('GeoGebra kunne ikke starte. Kjør ');
-  const code = document.createElement('code');
-  code.textContent = 'npm run fetch:ggb';
-  div.append(code, ' på nytt.');
+  const title = document.createElement('div');
+  title.className = 'ggb-error-title';
+  title.textContent = 'GeoGebra kunne ikke starte.';
+  const why = document.createElement('div');
+  why.textContent = reason;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = 'Start HexGebra på nytt';
+  btn.addEventListener('click', () => { window.hexgebra.restart?.(); });
+  const tip = document.createElement('div');
+  tip.className = 'ggb-error-tip';
+  tip.textContent = 'Hjelper ikke det: last ned HexGebra på nytt fra rosvold.dev/hexgebra.';
+  div.append(title, why, btn, tip);
   el.append(div);
 }
 
@@ -60,14 +97,22 @@ async function loadGeoGebraInner(el) {
   if (typeof GGBApplet === 'undefined') {
     try {
       await loadScript(new URL(`../../${GGB_ROOT}/deployggb.js`, import.meta.url).href);
-    } catch (err) { showError(el); throw err; }
+    } catch (err) { showError(el, 'En av GeoGebra-filene i appen mangler eller kunne ikke leses.'); throw err; }
   }
+  const loading = showLoading(el);
   return new Promise((resolve, reject) => {
     let settled = false;
-    const fail = (err) => { if (settled) return; settled = true; showError(el); reject(err); };
+    const fail = (err, reason) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(slowTimer);
+      showError(el, reason);
+      reject(err);
+    };
     const size = () => [Math.floor(el.clientWidth), Math.floor(el.clientHeight)];
-    if (typeof GGBApplet === 'undefined') return fail(new Error('deployggb.js mangler'));
-    const timer = setTimeout(() => fail(new Error('GeoGebra timeout (30 s)')), LOAD_TIMEOUT_MS);
+    if (typeof GGBApplet === 'undefined') return fail(new Error('deployggb.js mangler'), 'GeoGebra-filene i appen er ufullstendige.');
+    const slowTimer = setTimeout(() => loading.slow(), SLOW_AFTER_MS);
+    const timer = setTimeout(() => fail(new Error('GeoGebra timeout (5 min)'), 'GeoGebra brukte mer enn 5 minutter på å starte.'), GIVE_UP_MS);
     const params = {
       appName: 'classic',
       language: 'nb',
@@ -89,6 +134,8 @@ async function loadGeoGebraInner(el) {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        clearTimeout(slowTimer);
+        loading.remove();
         api = a;
         fitToContainer();
         watchContainer(el);
