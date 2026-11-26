@@ -15,22 +15,16 @@ import { modelCheckCells, pointList } from '../../lib/commands.js';
 import { deviations, negativeRegions } from '../../lib/modelCheck.js';
 import { modelCheckSentences } from '../../lib/sentences.js';
 import {
-  runFunctionQuestion, viewFunctions, freeLabel, searchOutside, notDefinedAt,
+  runFunctionQuestion, viewFunctions, freeLabel, zerosOf, notDefinedAt,
 } from './shared.js';
 
 export const ID = 'modell';
 export const SHEET_NOT_REPLACED = 'Ingenting ble endret. Regnearket står som før.';
 const usesCells = (f) => `${f} bruker tallene i regnearket, så tabellen kan ikke skrives der. Skriv modellen inn som et uttrykk i «f(x) =».`;
 
-// Zeros of f on [lo, hi] and outside it in -1000..1000, each with f just left and right of it.
-function zerosAround(f, lo, hi) {
-  const a = ggb.getApplet();
-  const found = searchOutside((u, v) => `Roots(${f}, ${ggbNumber(u)}, ${ggbNumber(v)})`, lo, hi);
-  for (const l of ggb.tryCmdLabels(`Roots(${f}, ${ggbNumber(lo)}, ${ggbNumber(hi)})`)) {
-    if (a.isDefined(l)) found.push({ x: a.getXcoord(l), y: a.getYcoord(l) });
-    try { if (a.exists(l)) a.deleteObject(l); } catch { /* ignore */ }
-  }
-  return found.filter((p) => Number.isFinite(p.x)).map(({ x }) => {
+// Zeros of f in -1000..1000 (found by HexGebra, shared.zerosOf), each with f just left and right of it.
+function zerosAround(f) {
+  return zerosOf(f).map((x) => {
     const e = 1e-6 * Math.max(1, Math.abs(x));
     return { x, left: ggb.value(`${f}(${ggbNumber(x - e)})`), right: ggb.value(`${f}(${ggbNumber(x + e)})`) };
   });
@@ -38,7 +32,7 @@ function zerosAround(f, lo, hi) {
 
 registerQuestion({
   id: ID,
-  n: 11,
+  n: 12,
   title: 'Er modellen god? Gyldighetsområde',
   example: 'Vis at K er en god modell. Vurder gyldighetsområdet.',
   create(body, env) {
@@ -82,7 +76,7 @@ registerQuestion({
             const list = freeLabel('punkter');
             ggb.cmd(pointList(list, rows.map((_, i) => [`A${i + 2}`, `B${i + 2}`])));
             created.push(list);
-            const negative = negativeRegions(zerosAround(name, dev.xmin, dev.xmax));
+            const negative = negativeRegions(zerosAround(name));
             viewFunctions([name], dev.xmin, dev.xmax, { extraYs: rows.map((r) => r[1]) });
             env.record({ dev });
             return { sentence: modelCheckSentences({ dev, d, negative }) };

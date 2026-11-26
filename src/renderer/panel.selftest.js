@@ -5,11 +5,11 @@ import { withPanel, near } from './selftestPanel.js';
 
 const TITLES = [
   'Tegn grafen', 'Finn y-verdien når x = …', 'Når er f(x) lik …?', 'Når er f(x) over/under …?',
-  'Høyeste / laveste verdi', 'Gjennomsnittlig vekstfart', 'Momentan vekstfart', 'Når er to grafer like?',
+  'Høyeste / laveste verdi', 'Stigningstall', 'Gjennomsnittlig vekstfart', 'Momentan vekstfart', 'Når er to grafer like?',
   'Funksjon fra to punkter', 'Regresjonsanalyse (finn modell fra tabell)', 'Er modellen god? Gyldighetsområde',
   'Systematisk oversikt (regneark)', 'Vekstfaktor og prosent', 'To ukjente (likningssett)',
 ];
-const IDS = ['tegn', 'verdi', 'losning', 'ulikhet', 'ekstrem', 'snittvekst', 'momentan', 'skjaering', 'topunkt',
+const IDS = ['tegn', 'verdi', 'losning', 'ulikhet', 'ekstrem', 'stigning', 'snittvekst', 'momentan', 'skjaering', 'topunkt',
   'regresjon', 'modell', 'oversikt', 'vekst', 'likningssett'];
 const EXAMPLES = {
   verdi: 'Hvor mye er det etter 7 år?',
@@ -49,12 +49,12 @@ registerCases('panel', [
     }),
   },
   {
-    name: 'fourteen question cards in order, exactly one selected, the sidebar headings',
+    name: 'fifteen question cards in order, exactly one selected, the sidebar headings',
     run: () => withPanel(async (t) => {
       const cards = [...t.host.querySelectorAll('.card')];
       const titles = cards.map((c) => c.querySelector('.card-title').textContent);
       if (JSON.stringify(titles) !== JSON.stringify(TITLES)) throw new Error('titles: ' + JSON.stringify(titles));
-      if (cards.map((c) => c.querySelector('.badge').textContent).join() !== '1,2,3,4,5,6,7,8,9,10,11,12,13,14') throw new Error('badges');
+      if (cards.map((c) => c.querySelector('.badge').textContent).join() !== '1,2,3,4,5,6,7,8,9,10,11,12,13,14,15') throw new Error('badges');
       if (cards.map((c) => c.dataset.question).join() !== IDS.join()) throw new Error('ids: ' + cards.map((c) => c.dataset.question));
       for (const [id, ex] of Object.entries(EXAMPLES)) {
         if (t.host.querySelector(`[data-question="${id}"] .card-example`).textContent !== `«${ex}»`) throw new Error('example of ' + id);
@@ -249,10 +249,10 @@ registerCases('panel', [
     name: 'cards in four groups, the example shown on the selected card only, answers under the button',
     run: () => withPanel(async (t) => {
       const groups = [...t.host.querySelectorAll('.cards > .card-group')].map((g) => g.textContent);
-      if (JSON.stringify(groups) !== JSON.stringify(['Lese av grafen', 'Vekstfart og to grafer', 'Modeller og tabeller', 'Prosent og likninger'])) throw new Error('groups: ' + groups);
+      if (JSON.stringify(groups) !== JSON.stringify(['Lese av grafen', 'Stigningstall, vekstfart og to grafer', 'Modeller og tabeller', 'Prosent og likninger'])) throw new Error('groups: ' + groups);
       // Each group heading comes right before its first question.
       const firsts = [...t.host.querySelectorAll('.cards > .card-group')].map((g) => g.nextElementSibling.dataset.n);
-      if (firsts.join() !== '1,6,9,13') throw new Error('first questions: ' + firsts);
+      if (firsts.join() !== '1,6,10,14') throw new Error('first questions: ' + firsts);
       if (t.host.querySelector('[data-question="tegn"] .card-head').title !== 'Tegn grafen til f for x mellom 0 og 24') throw new Error('example tooltip');
       // The sidebar's styles only apply in the real sidebar (the selftest host is outside it).
       await window.__hexgebraStartup;

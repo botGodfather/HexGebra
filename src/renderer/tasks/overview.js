@@ -51,7 +51,7 @@ function select(id, key, options) {
 
 registerQuestion({
   id: ID,
-  n: 12,
+  n: 13,
   title: 'Systematisk oversikt (regneark)',
   example: 'Lag en systematisk oversikt … for at volumet blir størst',
   section1: 'axes',

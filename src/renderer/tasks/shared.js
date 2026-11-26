@@ -9,9 +9,10 @@ import {
 } from '../ui.js';
 import { getDecimals } from '../settings.js';
 import {
-  normalizeExpression, nextFunctionName, echoValue, functionPrefixName, SEARCH_RANGE,
+  normalizeExpression, nextFunctionName, echoValue, functionPrefixName, ggbNumber, SEARCH_RANGE,
 } from '../../lib/format.js';
 import { defineFunction, viewBox } from '../../lib/commands.js';
+import { findRoots, findTurns } from '../../lib/roots.js';
 import { DEFAULT_RANGE_NOTE } from '../../lib/sentences.js';
 
 // The function section owns the function under this form id (one function for all the questions that use it).
@@ -106,49 +107,83 @@ export function viewFunctions(names, lo, hi, { extraXs = [], extraYs = [] } = {}
   const ys = [...extraYs];
   for (let i = 0; i <= SAMPLES; i++) {
     const x = a + ((b - a) * i) / SAMPLES;
-    for (const n of names) ys.push(ggb.value(`${n}(${x})`));
+    // ggbNumber: a tiny x such as 1.4e-14 would be read by GeoGebra as 1.4·e − 14.
+    for (const n of names) ys.push(ggb.value(`${n}(${ggbNumber(x)})`));
   }
   showView(viewBox(a, b, ys));
 }
 
-// The points an Intersect command makes, sorted by x. Intersect gives an undefined point when there is
-// no intersection: those are deleted, the others are pushed to created (owned by the question).
-export function intersectPoints(command, created) {
-  const points = [];
-  for (const l of ggb.cmdLabels(command)) {
-    const p = ggb.xy(l);
-    if (Number.isFinite(p.x) && Number.isFinite(p.y)) { points.push(p); created.push(l); } else ggb.del(l);
-  }
-  return points.sort((p, q) => p.x - q.x);
+// --- Finding the answers ---
+// GeoGebra's Intersect / Extremum / Roots over an interval are numerical searches that can miss
+// answers or return a wrong one (tilbakemelding 14: 0,8x³ − 59,5x² + 1200x = 5000 on 0..52 gave only
+// x = 26,14 of 5,61, 26,14 and 42,62). HexGebra finds the answers itself (lib/roots.js, from values
+// read from GeoGebra) and lets GeoGebra draw each one with a start point right at it, so the
+// algebra view still shows Skjæring(…) / Ekstremalpunkt(…).
+
+// f as a function of x, read from GeoGebra (NaN where f is not defined).
+export const valueOf = (f) => (x) => ggb.value(`${f}(${ggbNumber(x)})`);
+
+// Samples for a search outside the range that was looked at: about two per unit, at most 4000.
+const outsideSamples = (u, v) => Math.min(4000, Math.max(200, Math.ceil((v - u) * 2)));
+
+// Where f = other (a function name, or a number k: the line y = k) on [lo, hi], and with outside
+// also on the rest of SEARCH_RANGE. Returns { inside: x[], outside: x[] }, sorted.
+export function crossingsOf(f, other, lo, hi, { outside = false } = {}) {
+  const fv = valueOf(f);
+  const gv = typeof other === 'number' ? () => other : valueOf(other);
+  const diff = (x) => fv(x) - gv(x);
+  const inside = findRoots(diff, lo, hi);
+  const out = !outside ? [] : [
+    ...findRoots(diff, SEARCH_RANGE.lo, lo, { samples: outsideSamples(SEARCH_RANGE.lo, lo) }),
+    ...findRoots(diff, hi, SEARCH_RANGE.hi, { samples: outsideSamples(hi, SEARCH_RANGE.hi) }),
+  ].filter((x) => x < lo - 1e-9 || x > hi + 1e-9);
+  return { inside, outside: out };
 }
 
-// The search for answers outside the default range goes over SEARCH_RANGE in steps of WIDE_STEP.
-const WIDE_STEP = 50;
+// The zeros of f on all of SEARCH_RANGE (question 11's validity range).
+export function zerosOf(f) {
+  return findRoots(valueOf(f), SEARCH_RANGE.lo, SEARCH_RANGE.hi, { samples: 4000 });
+}
 
-// Points GeoGebra finds with cmdFor(u, v) (e.g. an Intersect over [u, v]) on [-1000, lo] and
-// [hi, 1000], in steps of 50, i.e. answers outside the range [lo, hi] that was looked at. A command
-// GeoGebra refuses is skipped (not counted as a failure).
-// keep: false deletes the points again; true keeps them drawn (the caller owns them: each result has
-// its label). Undefined points and duplicates are always deleted.
-// Returns [{ x, y, label? }] sorted by x, without duplicates.
-export function searchOutside(cmdFor, lo, hi, { keep = false } = {}) {
-  const a = ggb.getApplet();
-  const ranges = [];
-  for (let u = SEARCH_RANGE.lo; u < lo; u += WIDE_STEP) ranges.push([u, Math.min(u + WIDE_STEP, lo)]);
-  for (let u = hi; u < SEARCH_RANGE.hi; u += WIDE_STEP) ranges.push([u, Math.min(u + WIDE_STEP, SEARCH_RANGE.hi)]);
-  const found = [];
-  for (const [u, v] of ranges) {
-    for (const l of ggb.tryCmdLabels(cmdFor(u, v))) {
-      const x = a.getXcoord(l);
-      const y = a.getYcoord(l);
-      const outside = x < lo - 1e-9 || x > hi + 1e-9;
-      const take = a.isDefined(l) && Number.isFinite(x) && Number.isFinite(y) && outside && !found.some((p) => Math.abs(p.x - x) < 1e-6);
-      if (take) found.push(keep ? { x, y, label: l } : { x, y });
-      if (take && keep) continue;
-      try { if (a.exists(l)) a.deleteObject(l); } catch { /* ignore */ }
-    }
+// The turning points of f on (lo, hi), and with outside also on the rest of SEARCH_RANGE:
+// { inside: [{ x, y, kind }], outside: [...] }.
+export function turnsOf(f, lo, hi, { outside = false } = {}) {
+  const fv = valueOf(f);
+  const inside = findTurns(fv, lo, hi);
+  const out = !outside ? [] : [
+    ...findTurns(fv, SEARCH_RANGE.lo, lo, { samples: outsideSamples(SEARCH_RANGE.lo, lo) }),
+    ...findTurns(fv, hi, SEARCH_RANGE.hi, { samples: outsideSamples(hi, SEARCH_RANGE.hi) }),
+  ].filter((p) => p.x < lo - 1e-9 || p.x > hi + 1e-9);
+  return { inside, outside: out };
+}
+
+const closeTo = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
+
+// Draws a found point as the next letter: command(label) first (a GeoGebra command started right at
+// x, so the algebra view shows the method); if GeoGebra does not land on x, the point (x, f(x)).
+// The label is pushed to created. Returns { x, y }.
+function drawAt(f, x, command, created) {
+  const label = pointLabel();
+  const got = ggb.tryCmdLabels(command(label));
+  if (!(ggb.exists(label) && closeTo(ggb.xy(label).x, x))) {
+    for (const l of [...got, label]) { try { if (ggb.exists(l)) ggb.del(l); } catch { /* ignore */ } }
+    ggb.tryCmd(`${label}=(${ggbNumber(x)}, ${f}(${ggbNumber(x)}))`);
   }
-  return found.sort((p, q) => p.x - q.x);
+  if (!ggb.exists(label)) return { x, y: ggb.value(`${f}(${ggbNumber(x)})`) };
+  created.push(label);
+  return { x, y: ggb.xy(label).y };
+}
+
+// The crossing of f with otherLabel (a line or a function) at x: Skjæring(f, other, (x, y)).
+export function drawCrossing(f, otherLabel, x, created) {
+  const y = ggb.value(`${f}(${ggbNumber(x)})`);
+  return drawAt(f, x, (l) => `${l}=Intersect(${f}, ${otherLabel}, (${ggbNumber(x)}, ${ggbNumber(y)}))`, created);
+}
+
+// The turning point of f at x: Ekstremalpunkt(f, x − δ, x + δ).
+export function drawTurn(f, x, created) {
+  const d = Math.max(0.05, 0.01 * Math.abs(x));
+  return drawAt(f, x, (l) => `${l}=Extremum(${f}, ${ggbNumber(x - d)}, ${ggbNumber(x + d)})`, created);
 }
 
 // The x-range to show without a range from the task: the answers found (xs) and x = 0, at least 4
@@ -163,12 +198,6 @@ export function answerRange(xs, lo, hi) {
   return { lo: a, hi: b };
 }
 
-// searchOutside with the points kept drawn and owned by the question (pushed to created).
-export function keepOutside(cmdFor, lo, hi, created) {
-  const found = searchOutside(cmdFor, lo, hi, { keep: true });
-  for (const p of found) created.push(p.label);
-  return found;
-}
 
 // Runs a question that uses the function from section 1:
 // 1. reads section 1 (an error there stops the run) and the question's own fields (prepare(fn) returns

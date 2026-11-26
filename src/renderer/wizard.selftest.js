@@ -67,7 +67,7 @@ registerCases('wizard', [
         await waitFor(() => z.shots() === 1, 'screenshot');
         // Next part: only the questions that use the function, and only the x is asked for.
         z.w.el.querySelector('[data-action="wizard-next-part"]').click();
-        if (z.title() !== NEXT_TITLE || z.w.el.querySelectorAll('.wizard-choice').length !== 8) throw new Error('next parts: ' + z.title());
+        if (z.title() !== NEXT_TITLE || z.w.el.querySelectorAll('.wizard-choice').length !== 9) throw new Error('next parts: ' + z.title());
         if (!z.w.el.querySelector('.wizard-hint').textContent.startsWith('Funksjonen V(x) = 4x³ − 100x² + 600x er allerede i GeoGebra.')) throw new Error('hint: ' + z.w.el.querySelector('.wizard-hint').textContent);
         z.choose('verdi');
         if (z.title() !== 'Fyll inn fra oppgaven' || z.nextText() !== RUN_TEXT || z.w.el.contains(t.field('fn'))) throw new Error('part step: ' + z.title());
@@ -180,7 +180,7 @@ registerCases('wizard', [
       z.w.open();
       try {
         z.w.el.querySelector('[data-action="wizard-all"]').click();
-        if (z.title() !== ALL_TITLE || z.w.el.querySelectorAll('.wizard-choice').length !== 14) throw new Error('all: ' + z.title());
+        if (z.title() !== ALL_TITLE || z.w.el.querySelectorAll('.wizard-choice').length !== 15) throw new Error('all: ' + z.title());
         z.choose('likningssett');
         if (z.nextText() !== RUN_TEXT) throw new Error('equations step');
         z.next();

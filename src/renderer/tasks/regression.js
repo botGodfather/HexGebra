@@ -7,7 +7,7 @@ import {
   createDataTable, mayWriteCells as mayWrite, cellsOf, takeCells, hideCells, scrollSpreadsheetToA1, settle,
 } from '../sheet.js';
 import { getDecimals } from '../settings.js';
-import { displayExpression, formatExact } from '../../lib/format.js';
+import { displayExpression, formatExact, ggbNumber } from '../../lib/format.js';
 import { regressionCells, regressionList, fit, modelViewBox } from '../../lib/commands.js';
 import { regressionSentence } from '../../lib/sentences.js';
 import {
@@ -315,7 +315,7 @@ export function createRegressionForm(container, env, formId = 'regresjon') {
       };
 
       // The data, the model across the whole picture and the axes where 0 is near the data.
-      showView(modelViewBox(rows, (x) => ggb.value(`${name}(${x})`)), { edges: true });
+      showView(modelViewBox(rows, (x) => ggb.value(`${name}(${ggbNumber(x)})`)), { edges: true });
     });
     if (!ok) {
       if (noModel) err.show(AUTO_FAILED);
@@ -346,10 +346,10 @@ export function createRegressionForm(container, env, formId = 'regresjon') {
 
 registerQuestion({
   id: 'regresjon',
-  n: 10,
+  n: 11,
   title: 'Regresjonsanalyse (finn modell fra tabell)',
   example: 'Bruk regresjon til å finne en modell',
   section1: 'names',
-  owners: { regresjon: 'modellen fra regresjonen (spørsmål 10)' },
+  owners: { regresjon: 'modellen fra regresjonen (spørsmål 11)' },
   create(body, env) { return createRegressionForm(body, env, 'regresjon'); },
 });

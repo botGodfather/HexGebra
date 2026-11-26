@@ -81,3 +81,26 @@ registerCases('rate', [
     }),
   },
 ]);
+
+registerCases('slope', [
+  {
+    name: 'Stigningstall: the line through (0, S(0)) and (12, S(12)), its slope triangle and a practical answer (tilbakemelding 14)',
+    run: () => withPanel(async (t) => {
+      const ok = await t.run('stigning', { fn: 'S(x)=0.8x^3-59.5x^2+1200x', a: '0', b: '52', sx1: '0', sx2: '12', X: 'antall uker', Y: 'antall par ski' });
+      if (!ok) throw new Error('run failed: ' + t.error());
+      // S(12) = 0,8·1728 − 59,5·144 + 14400 = 7214,4, so a = 7214,4 / 12 = 601,2.
+      near(t.result('stigning')?.slope, 601.2, 1e-9, 'slope');
+      const a = ggb.getApplet();
+      const line = t.result('stigning').line;
+      if (a.getObjectType(line) !== 'line') throw new Error('no line');
+      const slopes = Array.from(a.getAllObjectNames()).filter((n) => /^(Slope|Stigning)\(/.test(a.getCommandString(n)));
+      if (slopes.length !== 1 || Math.abs(ggb.value(slopes[0]) - 601.2) > 1e-9) throw new Error('slope object: ' + slopes);
+      const s = t.sentence();
+      if (!s.startsWith('Jeg har markert punktene (0, S(0)) og (12, S(12)) på grafen i GeoGebra')) throw new Error('method: ' + s);
+      if (!s.endsWith('Stigningstallet er 601,2. Det betyr at antall par ski i gjennomsnitt øker med 601,2 for hver gang antall uker øker med 1, fra x = 0 til x = 12.')) throw new Error('answer: ' + s);
+      // The same two x-values twice is refused.
+      if (await t.run('stigning', { sx2: '0' })) throw new Error('same x accepted');
+      if (t.error() !== 'De to punktene må ha forskjellige x-verdier.') throw new Error('message: ' + t.error());
+    }),
+  },
+]);

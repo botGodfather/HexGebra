@@ -16,7 +16,9 @@ export const QUESTION_ICONS = {
   ulikhet: SVG(`${AXES}<path d="${HILL}"/><path d="M3 10h23" stroke-dasharray="2 2"/><path d="M6.6 10 C9.5 4, 15 4, 20.5 10" stroke-width="3"/>`),
   // 5 Høyeste / laveste verdi: a top point
   ekstrem: SVG(`${AXES}<path d="${HILL}"/>${dot(12, 5.6)}`),
-  // 6 Gjennomsnittlig vekstfart: a line through two points of the graph
+  // Stigningstall: a line through two points with its slope triangle
+  stigning: SVG(`${AXES}<path d="M5 16L25 4"/>${dot(9, 13.6)}${dot(20, 7)}<path d="M9 13.6h11v-6.6" stroke-dasharray="2 1.6" stroke-width="1.2"/>`),
+  // Gjennomsnittlig vekstfart: a line through two points of the graph
   snittvekst: SVG(`${AXES}<path d="M4 16 C12 15, 18 10, 25 3"/><path d="M5 17L26 5"/>${dot(9, 14.7)}${dot(21, 7.9)}`),
   // 7 Momentan vekstfart: a tangent
   momentan: SVG(`${AXES}<path d="M4 16 C12 15, 18 10, 25 3"/><path d="M10 17.5L26 7.5"/>${dot(17.5, 11.4)}`),

@@ -18,7 +18,7 @@ registerCases('overview', [
     run: () => withPanel(async (t) => {
       try {
         t.pick('oversikt');
-        if (t.host.querySelector('[data-question="oversikt"] .badge').textContent !== '12') throw new Error('badge');
+        if (t.host.querySelector('[data-question="oversikt"] .badge').textContent !== '13') throw new Error('badge');
         for (const k of ['fn', 'name', 'a', 'b']) if (!t.field(k).disabled) throw new Error(k + ' enabled');
         for (const k of ['X', 'Y']) if (t.field(k).disabled) throw new Error(k + ' disabled');
         if (!(await t.run('oversikt', BOX))) throw new Error('run failed: ' + t.error());

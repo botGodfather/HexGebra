@@ -8,13 +8,13 @@ import {
   normalizeExpression, nextFunctionName, stripFunctionPrefix, echoExpression, hasVariableX, ggbNumber,
 } from '../../lib/format.js';
 import {
-  defineFunction, horizontalLine, verticalLine, intersect, intersectAt,
+  defineFunction, horizontalLine, verticalLine, intersectAt,
 } from '../../lib/commands.js';
 import {
   graphSentence, valueAtSentence, solveForSentence, solveForFunctionSentence,
 } from '../../lib/sentences.js';
 import {
-  runFunctionQuestion, viewFunctions, answerRange, freeLabel, pointLabel, keepOutside, intersectPoints, mathNumber, notDefinedAt,
+  runFunctionQuestion, viewFunctions, answerRange, freeLabel, pointLabel, crossingsOf, drawCrossing, mathNumber, notDefinedAt,
   sameFunction, SAME_FUNCTION, K_NOT_NUMBER,
 } from './shared.js';
 
@@ -100,9 +100,10 @@ registerQuestion({
       const line = freeLabel('L');
       ggb.cmd(horizontalLine(line, k));
       created.push(line);
-      const xs = intersectPoints(intersect(name, line, lo, hi), created).map((pt) => pt.x);
-      // Without a range from the task, solutions outside 0..10 are looked for too, drawn and named.
-      const outside = isDefault ? keepOutside((u, v) => intersect(name, line, u, v), lo, hi, created).map((pt) => pt.x) : [];
+      // HexGebra finds the solutions (shared.crossingsOf), GeoGebra draws them with Skjæring. Without a
+      // range from the task, solutions outside 0..10 are looked for too, drawn and named.
+      const { inside: xs, outside } = crossingsOf(name, k, lo, hi, { outside: isDefault });
+      for (const x of [...xs, ...outside]) drawCrossing(name, line, x, created);
       const view = isDefault ? answerRange([...xs, ...outside], lo, hi) : { lo, hi };
       viewFunctions([name], view.lo, view.hi, { extraYs: [k] });
       env.record({ xs, outside });
@@ -138,8 +139,8 @@ registerQuestion({
           runTracker.setOwnedFunction('losning', g);
           if (ggb.getApplet().getObjectType(g) !== 'function') return false;
           if (sameFunction(name, g, lo, hi)) return { fail: SAME_FUNCTION };
-          const xs = intersectPoints(intersect(name, g, lo, hi), created).map((pt) => pt.x);
-          const outside = isDefault ? keepOutside((u, v) => intersect(name, g, u, v), lo, hi, created).map((pt) => pt.x) : [];
+          const { inside: xs, outside } = crossingsOf(name, g, lo, hi, { outside: isDefault });
+          for (const x of [...xs, ...outside]) drawCrossing(name, g, x, created);
           const view = isDefault ? answerRange([...xs, ...outside], lo, hi) : { lo, hi };
           viewFunctions([name, g], view.lo, view.hi);
           env.record({ xs, outside, g });

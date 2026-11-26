@@ -120,6 +120,12 @@ function createWindow() {
   win.webContents.on('console-message', (event) => {
     if (SELFTEST) console.log('[renderer]', event.message);
   });
+  // Why a selftest window went away, if it does (a crash, the OOM killer, a reload).
+  if (SELFTEST) {
+    win.webContents.on('render-process-gone', (e, details) => console.log('RENDER_GONE ' + JSON.stringify(details)));
+    win.webContents.on('did-start-navigation', (e) => { if (e.isMainFrame) console.log('NAVIGATION ' + e.url); });
+    win.on('unresponsive', () => console.log('UNRESPONSIVE'));
+  }
   win.loadURL('hexgebra://app/src/index.html');
   if (SELFTEST) {
     // The watchdog starts with the window so the process can never hang.

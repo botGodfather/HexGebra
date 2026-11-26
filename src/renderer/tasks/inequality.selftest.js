@@ -2,6 +2,7 @@
 import { registerCases } from '../selftest.js';
 import * as ggb from '../ggb.js';
 import { withPanel, near } from '../selftestPanel.js';
+import * as runTracker from '../runTracker.js';
 
 const NOTE = 'Du har ikke skrevet inn «fra x» og «til x», så HexGebra har valgt å se på x fra 0 til 10. Står det et område i oppgaven, skriv det inn under «1 · Funksjonen fra oppgaven».';
 
@@ -78,6 +79,44 @@ registerCases('inequality', [
       if (await t.run('ulikhet', { fn: 'sqrt(x)', ik: '1' })) throw new Error('sqrt on -5..5 accepted');
       if (t.error() !== 'Funksjonen er ikke definert for alle x fra -5 til 5. Skriv inn et område der den er definert, under «1 · Funksjonen fra oppgaven».') throw new Error('message: ' + t.error());
       if (ggb.value('f(4)') !== 16) throw new Error('construction not put back');
+    }),
+  },
+]);
+
+// Tilbakemelding 14: GeoGebra's Intersect over an interval missed crossings of this cubic, and
+// question 4 then said "for alle x". HexGebra now finds every crossing itself.
+const S = { fn: 'S(x)=0.8x^3-59.5x^2+1200x', a: '0', b: '52' };
+// The points question id made itself.
+const pointsOf = (id) => runTracker.labelsOf(id).filter((l) => ggb.exists(l) && ggb.getApplet().getObjectType(l) === 'point');
+
+registerCases('crossings', [
+  {
+    name: 'S(x) = 0,8x³ − 59,5x² + 1200x and 5000 on 0..52: all three crossings in questions 3, 4 and 8 (tilbakemelding 14)',
+    run: () => withPanel(async (t) => {
+      const want = [5.609, 26.143, 42.623];
+      const check = (what, id) => {
+        const xs = pointsOf(id).map((p) => ggb.xy(p).x).sort((u, v) => u - v);
+        if (xs.length !== 3 || xs.some((x, i) => Math.abs(x - want[i]) > 1e-3)) throw new Error(`${what}: ${xs}`);
+        for (const p of pointsOf(id)) {
+          if (!/^(Intersect|Skjæring)/.test(ggb.getApplet().getCommandString(p))) throw new Error(`${what}: ${p} is ${ggb.getApplet().getCommandString(p)}`);
+        }
+      };
+      if (!(await t.run('ulikhet', { ...S, iop: 'gt', ik: '5000' }))) throw new Error('question 4 failed: ' + t.error());
+      check('question 4', 'ulikhet');
+      const r = t.result('ulikhet').result;
+      if (r.all || r.intervals.length !== 2 || Math.abs(r.intervals[0][0] - 5.609) > 1e-3 || Math.abs(r.intervals[1][1] - 52) > 1e-9) throw new Error('intervals: ' + JSON.stringify(r));
+      if (!t.sentence().includes('S(x) er over 5000 når x er mellom 5,61 og 26,14 og mellom 42,62 og 52.')) throw new Error('sentence: ' + t.sentence());
+      if (!(await t.run('losning', { k: '5000' }))) throw new Error('question 3 failed: ' + t.error());
+      check('question 3', 'losning');
+      if (!t.sentence().includes('når x = 5,61, x = 26,14 og x = 42,62')) throw new Error('question 3 sentence: ' + t.sentence());
+      if (!(await t.run('skjaering', { g: '5000' }))) throw new Error('question 8 failed: ' + t.error());
+      check('question 8', 'skjaering');
+      if (!t.sentence().includes('(5,61, 5000), (26,14, 5000) og (42,62, 5000)')) throw new Error('question 8 sentence: ' + t.sentence());
+      // Without a range: the three crossings and the turning points are found as well.
+      if (!(await t.run('losning', { a: '', b: '', k: '5000' }))) throw new Error('no range failed: ' + t.error());
+      if (!t.sentence().includes('når x = 5,61, x = 26,14 og x = 42,62')) throw new Error('no range sentence: ' + t.sentence());
+      if (!(await t.run('ekstrem'))) throw new Error('extremum failed: ' + t.error());
+      if (!t.sentence().endsWith('Toppunktet er (14,09, 7333,39). Bunnpunktet er (35,5, 3406,22).')) throw new Error('extremum: ' + t.sentence());
     }),
   },
 ]);

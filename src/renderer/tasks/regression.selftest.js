@@ -517,7 +517,7 @@ registerCases('regression', [
         if (!(await t.form.run())) throw new Error('regression with M failed: ' + errorText(t.host));
         t.t.set('fn', 'x^3');
         if (await t.t.run('verdi')) throw new Error('function took M');
-        if (errorText(t.host) !== 'M er allerede brukt av modellen fra regresjonen (spørsmål 10).') throw new Error('message: ' + errorText(t.host));
+        if (errorText(t.host) !== 'M er allerede brukt av modellen fra regresjonen (spørsmål 11).') throw new Error('message: ' + errorText(t.host));
       } finally { t.done(); }
     },
   },

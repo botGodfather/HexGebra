@@ -12,7 +12,7 @@ registerCases('twoPoints', [
     name: 'card 9: linear function from 290000 to 340000 in 8 months, points and view',
     run: () => withPanel(async (t) => {
       t.pick('topunkt');
-      if (t.host.querySelector('[data-question="topunkt"] .badge').textContent !== '9') throw new Error('badge');
+      if (t.host.querySelector('[data-question="topunkt"] .badge').textContent !== '10') throw new Error('badge');
       for (const k of ['fn', 'a', 'b']) if (!t.field(k).disabled) throw new Error(k + ' enabled');
       for (const k of ['name', 'X', 'Y']) if (t.field(k).disabled) throw new Error(k + ' disabled');
       const opts = [...t.field('tpmodel').options].map((o) => o.textContent);

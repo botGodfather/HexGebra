@@ -9,11 +9,11 @@ import { h, readNumberInput } from '../ui.js';
 import {
   normalizeExpression, nextFunctionName, stripFunctionPrefix, echoExpression, hasVariableX, echoValue, ggbNumber,
 } from '../../lib/format.js';
-import { defineFunction, horizontalLine, intersect } from '../../lib/commands.js';
+import { defineFunction, horizontalLine } from '../../lib/commands.js';
 import { OPERATORS, solveInequality } from '../../lib/inequality.js';
 import { inequalitySentence } from '../../lib/sentences.js';
 import {
-  runFunctionQuestion, viewFunctions, freeLabel, intersectPoints, mathNumber, sameFunction, SAME_FUNCTION, K_NOT_NUMBER,
+  runFunctionQuestion, viewFunctions, freeLabel, crossingsOf, drawCrossing, mathNumber, sameFunction, SAME_FUNCTION, K_NOT_NUMBER,
 } from './shared.js';
 
 export const IK_LABEL = 'verdi';
@@ -94,17 +94,10 @@ registerQuestion({
             right = `${g}(x)`;
             example = `Jeg har tegnet ${g}(x) = ${p.shown} og funnet skjæringspunktene med grafen til ${name} i GeoGebra. Mellom skjæringspunktene har jeg sett hvilken graf som ligger øverst.`;
           }
-          const xs = intersectPoints(intersect(name, other, lo, hi), created).map((pt) => pt.x);
-          // A touch (f(x) = k without crossing, like x^2 and y = 0) is not always found by Intersect:
-          // it is an extremum of f(x) - k with the value 0. Those points are looked for and deleted again.
-          const diffExpr = p.expr === undefined ? `${name}(x) - (${ggbNumber(p.k)})` : `${name}(x) - ${g}(x)`;
-          const api = ggb.getApplet();
-          for (const l of ggb.tryCmdLabels(`Extremum(${diffExpr}, ${ggbNumber(lo)}, ${ggbNumber(hi)})`)) {
-            const x = api.getXcoord(l);
-            const y = api.getYcoord(l);
-            if (api.isDefined(l) && Number.isFinite(x) && Number.isFinite(y) && Math.abs(y) < 1e-9) xs.push(x);
-            try { if (api.exists(l)) api.deleteObject(l); } catch { /* ignore */ }
-          }
+          // Every crossing and touch (f(x) = k without crossing, like x² and y = 0), found by HexGebra
+          // (shared.crossingsOf) and drawn by GeoGebra with Skjæring.
+          const { inside: xs } = crossingsOf(name, p.expr === undefined ? p.k : g, lo, hi);
+          for (const x of xs) drawCrossing(name, other, x, created);
           const r = solveInequality({ lo, hi, crossings: xs, diffAt, op: p.op });
           env.record({ result: r });
           return {

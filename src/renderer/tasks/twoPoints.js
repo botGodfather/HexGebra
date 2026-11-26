@@ -24,11 +24,11 @@ const MODELS = [['lineær', 'Lineær (y = ax + b)'], ['eksponentiell', 'Eksponen
 
 registerQuestion({
   id: ID,
-  n: 9,
+  n: 10,
   title: 'Funksjon fra to punkter',
   example: 'Fra 290 000 til 340 000 på 8 måneder',
   section1: 'names',
-  owners: { [ID]: 'funksjonen fra to punkter (spørsmål 9)', [ID_2]: 'funksjonen fra to punkter (spørsmål 9)' },
+  owners: { [ID]: 'funksjonen fra to punkter (spørsmål 10)', [ID_2]: 'funksjonen fra to punkter (spørsmål 10)' },
   create(body, env) {
     const p = env.prefix;
     const fields = [

@@ -190,10 +190,10 @@ export function createGrowthForm(container, env, formId = 'vekst') {
 
 registerQuestion({
   id: 'vekst',
-  n: 13,
+  n: 14,
   title: 'Vekstfaktor og prosent',
   example: 'Vekstfaktor, verdi etter n år, prosentvis endring',
   section1: 'off',
-  owners: { vekst: 'grafen i spørsmål 13' },
+  owners: { vekst: 'grafen i spørsmål 14' },
   create(body, env) { return createGrowthForm(body, env, 'vekst'); },
 });

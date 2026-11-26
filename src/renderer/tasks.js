@@ -18,9 +18,9 @@ const owners = new Map(); // formId -> text, e.g. 'g i spørsmål 8'
 // The groups of question cards, each from its first question number to the next group's.
 export const GROUPS = [
   { first: 1, title: 'Lese av grafen' },
-  { first: 6, title: 'Vekstfart og to grafer' },
-  { first: 9, title: 'Modeller og tabeller' },
-  { first: 13, title: 'Prosent og likninger' },
+  { first: 6, title: 'Stigningstall, vekstfart og to grafer' },
+  { first: 10, title: 'Modeller og tabeller' },
+  { first: 14, title: 'Prosent og likninger' },
 ];
 
 export function registerQuestion(q) {

@@ -17,7 +17,7 @@ Du laster ned et installasjonsprogram (`HexGebra-Setup.exe`). Det installerer He
 
 **1 · Funksjonen fra oppgaven:** f(x), navn på funksjonen (f.eks. K), fra x / til x og navn på aksene.
 
-**2 · Hva spør oppgaven om?** 14 spørsmålstyper, valgt ut etter hva som faktisk kommer på 1P-eksamen:
+**2 · Hva spør oppgaven om?** 15 spørsmålstyper, valgt ut etter hva som faktisk kommer på 1P-eksamen:
 
 | # | Spørsmål | Hva HexGebra gjør |
 |---|---|---|
@@ -26,17 +26,18 @@ Du laster ned et installasjonsprogram (`HexGebra-Setup.exe`). Det installerer He
 | 3 | Når er f(x) lik …? | Lager linjen y = k og skjæringspunktene (eller løser f(x) = g(x)) |
 | 4 | Når er f(x) over/under …? | Finner intervallene og hvor lange de er |
 | 5 | Høyeste / laveste verdi | Toppunkt, bunnpunkt og største/minste verdi i endepunktene |
-| 6 | Gjennomsnittlig vekstfart | Linjen gjennom to punkter og stigningstallet |
-| 7 | Momentan vekstfart | Tangenten og stigningstallet i punktet |
-| 8 | Når er to grafer like? | Skjæringspunktene mellom f og g |
-| 9 | Funksjon fra to punkter | Lineær (stigningstall, konstantledd) og/eller eksponentiell (vekstfaktor, prosent) |
-| 10 | Regresjonsanalyse (finn modell fra tabell) | Fyller regnearket og velger beste modell etter R². Har også en knapp som åpner GeoGebras regresjonsvindu |
-| 11 | Er modellen god? Gyldighetsområde | Tabell med x, data, modell og avvik, pluss forslag til svarsetninger |
-| 12 | Systematisk oversikt (regneark) | Regneark med ekte formler, der raden med størst/minst verdi er markert |
-| 13 | Vekstfaktor og prosent | Vekstfaktor, verdi etter n perioder og prosentvis endring |
-| 14 | To ukjente (likningssett) | Skjæringspunktet mellom to linjer |
+| 6 | Stigningstall | Linjen gjennom to punkter på grafen, stigningstallet med «Stigning» og en praktisk tolkning |
+| 7 | Gjennomsnittlig vekstfart | Linjen gjennom to punkter og stigningstallet |
+| 8 | Momentan vekstfart | Tangenten og stigningstallet i punktet |
+| 9 | Når er to grafer like? | Skjæringspunktene mellom f og g |
+| 10 | Funksjon fra to punkter | Lineær (stigningstall, konstantledd) og/eller eksponentiell (vekstfaktor, prosent) |
+| 11 | Regresjonsanalyse (finn modell fra tabell) | Fyller regnearket og velger beste modell etter R². Har også en knapp som åpner GeoGebras regresjonsvindu |
+| 12 | Er modellen god? Gyldighetsområde | Tabell med x, data, modell og avvik, pluss forslag til svarsetninger |
+| 13 | Systematisk oversikt (regneark) | Regneark med ekte formler, der raden med størst/minst verdi er markert |
+| 14 | Vekstfaktor og prosent | Vekstfaktor, verdi etter n perioder og prosentvis endring |
+| 15 | To ukjente (likningssett) | Skjæringspunktet mellom to linjer |
 
-**Veiviser (steg for steg):** HexGebra åpner med tre store valg: «Funksjonen står i oppgaven», «Regresjon: tabell med tall» og «To ukjente». For en funksjon skriver du den inn, sjekker ledd for ledd at den stemmer med oppgaven, skriver start og slutt og aksetitler, og grafen tegnes. Deretter velger du hva hver deloppgave spør om, og fyller bare inn det ene som trengs (f.eks. x = 5). Etter hver kjøring, også fra sidepanelet, kommer «Ferdig»-vinduet med svarteksten og knappene «Kopier teksten» og «Ta skjermbilde». Teksten limes inn i Word med svaret understreket. Alle 14 oppgavetypene ligger bak en lenke i første vindu.
+**Veiviser (steg for steg):** HexGebra åpner med tre store valg: «Funksjonen står i oppgaven», «Regresjon: tabell med tall» og «To ukjente». For en funksjon skriver du den inn, sjekker ledd for ledd at den stemmer med oppgaven, skriver start og slutt og aksetitler, og grafen tegnes. Deretter velger du hva hver deloppgave spør om, og fyller bare inn det ene som trengs (f.eks. x = 5). Etter hver kjøring, også fra sidepanelet, kommer «Ferdig»-vinduet med svarteksten og knappene «Kopier teksten» og «Ta skjermbilde». Teksten limes inn i Word med svaret understreket. Alle 15 oppgavetypene ligger bak en lenke i første vindu.
 
 **Annet:**
 - Pilen på kanten av sidepanelet trekker panelet inn, så bare «Ta skjermbilde» står igjen og GeoGebra (og skjermbildene) blir større. Et nytt klikk trekker det ut igjen.

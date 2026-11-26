@@ -481,6 +481,31 @@ export function averageRateSentence({ x1, x2, v, d, Y, name = 'f', y1, y2 }) {
   );
 }
 
+// Question 6 "Stigningstall": the slope of the line through (x1, f(x1)) and (x2, f(x2)), with a
+// practical interpretation. x1, x2 typed (echoed exactly); y1, y2, v computed (rounded to d).
+export function slopeSentence({ name = 'f', x1, x2, y1, y2, v, d, X, Y }) {
+  const a = formatNumber(v, d);
+  const dir = changeWord(v, d);
+  const who = Y || `${name}(x)`;
+  const per = X ? `for hver gang ${X} øker med 1` : 'for hver gang x øker med 1';
+  const range = `fra x = ${ex(x1)} til x = ${ex(x2)}`;
+  let answer = `Stigningstallet er ${a}.`;
+  if (dir === 'null') answer += ` Det betyr at ${who} i gjennomsnitt er uendret ${range}.`;
+  else answer += ` Det betyr at ${who} i gjennomsnitt ${dir === 'opp' ? 'øker' : 'minker'} med ${formatNumber(Math.abs(v), d)} ${per}, ${range}.`;
+  const P1 = `(${ex(x1)}, ${name}(${ex(x1)}))`;
+  const P2 = `(${ex(x2)}, ${name}(${ex(x2)}))`;
+  return withMethod(
+    `Jeg har markert punktene ${P1} og ${P2} på grafen i GeoGebra, tegnet linjen gjennom dem med verktøyet «Linje» og funnet stigningstallet med verktøyet «Stigning».`,
+    answer,
+    [
+      `Utregning: a = (${name}(${ex(x2)}) − ${name}(${ex(x1)}))/(${par(ex(x2))} − ${par(ex(x1))}) = (${formatNumber(y2, d)} − ${par(formatNumber(y1, d))})/(${par(ex(x2))} − ${par(ex(x1))}) ≈ ${a}.`,
+      `Stigningstallet til linjen er det samme som den gjennomsnittlige vekstfarten ${range}.`,
+      `I GeoGebra: Linje(A, B) tegner linjen, og Stigning(linjen) gir stigningstallet med stigningstrekanten.`,
+      FIGURE_TIP,
+    ],
+  );
+}
+
 // Question 6. v = f'(x0), rounded to d; x0 was typed (echoed exactly).
 export function instantRateSentence({ x0, v, d, Y, name = 'f' }) {
   const who = whatChanges(Y);

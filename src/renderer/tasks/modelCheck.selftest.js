@@ -22,7 +22,7 @@ registerCases('modelCheck', [
     run: () => withPanel(async (t) => {
       try {
         t.pick('modell');
-        if (t.host.querySelector('[data-question="modell"] .badge').textContent !== '11') throw new Error('badge');
+        if (t.host.querySelector('[data-question="modell"] .badge').textContent !== '12') throw new Error('badge');
         t.fill({ fn: '2x+3' });
         t.question('modell').setRows(ROWS);
         if (!(await t.click())) throw new Error('run failed: ' + t.error());

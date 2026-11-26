@@ -320,6 +320,8 @@ export async function fitAlgebraWidth() {
 // sizes only from the file, so it is reloaded (setFileJSON keeps the whole construction).
 async function applyDividers(rootDivider, leftDivider) {
   const a = getApplet();
+  // The part of the plane shown: the reload keeps the scale, not the region, so it is set again.
+  const view = currentView();
   const json = a.getFileJSON();
   const file = json.archive.find((f) => f.fileName === 'geogebra.xml');
   if (!file) return false;
@@ -336,7 +338,33 @@ async function applyDividers(rootDivider, leftDivider) {
     if (m && Math.abs(Number(m[1]) - rootDivider) < 0.01) break;
   }
   await nextFrame(100);
+  // GeoGebra lays the views out again a moment after the reload and may move the region: it is set
+  // until it stays.
+  if (view) {
+    const same = (v) => v && ['xmin', 'xmax', 'ymin', 'ymax'].every((k) => Math.abs(v[k] - view[k]) <= 1e-6 * Math.max(1, Math.abs(view[k]), view.xmax - view.xmin, view.ymax - view.ymin));
+    for (let i = 0; i < 5; i++) {
+      setView(view.xmin, view.xmax, view.ymin, view.ymax);
+      await nextFrame(150);
+      if (same(currentView())) break;
+    }
+  }
   return true;
+}
+
+// The part of the plane the graphics view shows ({ xmin, xmax, ymin, ymax }), read from its XML.
+function currentView() {
+  const xml = getApplet().getXML();
+  const ev = xml.match(/<euclidianView>[\s\S]*?<\/euclidianView>/);
+  if (!ev) return null;
+  const num = (re) => { const m = ev[0].match(re); return m ? Number(m[1]) : NaN; };
+  const w = num(/<size width="([\d.]+)"/);
+  const hgt = num(/<size [^>]*height="([\d.]+)"/);
+  const x0 = num(/xZero="([-\d.E]+)"/);
+  const y0 = num(/yZero="([-\d.E]+)"/);
+  const sx = num(/ scale="([\d.E-]+)"/);
+  const sy = num(/yscale="([\d.E-]+)"/);
+  if (![w, hgt, x0, y0, sx, sy].every(Number.isFinite) || sx <= 0 || sy <= 0) return null;
+  return { xmin: -x0 / sx, xmax: (w - x0) / sx, ymin: -(hgt - y0) / sy, ymax: y0 / sy };
 }
 export function newConstruction() { getApplet().newConstruction(); }
 
