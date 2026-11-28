@@ -1,7 +1,8 @@
 {
   "name": "hexgebra",
   "version": "1.3.0",
-  "description": "HexGebra - offline GeoGebra Classic with exam-task sidebar",
+  "description": "HexGebra (deprecated) - an exam-task sidebar for Matte 1P on top of GeoGebra Classic. Made with GeoGebra®",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",

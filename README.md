@@ -1,17 +1,16 @@
 # HexGebra
 
-HexGebra er GeoGebra Classic (på norsk) med et sidepanel for Matte 1P, del 2. Du skriver inn funksjonen og
+HexGebra er et sidepanel for Matte 1P, del 2, bygget rundt GeoGebra Classic (på norsk). Du skriver inn funksjonen og
 velger hva oppgaven spør om. HexGebra lager det som trengs i GeoGebra, og gir deg ferdige svarsetninger
 du kan lime inn i Word. Appen virker helt uten internett.
 
-**Kun til personlig bruk.** Ikke til salgs, og den skal ikke deles videre.
+> **Avviklet.** HexGebra utvikles ikke lenger, og det kommer ingen nye versjoner eller rettelser.
+> Kildekoden ligger her åpent for alle som vil se hvordan den er laget. Repoet er arkivert (kun lesing).
+>
+> HexGebra er et uavhengig hobbyprosjekt. Det er ikke laget av, støttet av eller tilknyttet GeoGebra.
+> Made with GeoGebra® – [geogebra.org](https://www.geogebra.org)
 
-## Last ned
-
-Den ferdig bygde Windows-versjonen ligger på **[rosvold.dev/hexgebra](https://rosvold.dev/hexgebra)** og krever
-en kode. Koden står ikke her og deles bare privat.
-
-Du laster ned et installasjonsprogram (`HexGebra-Setup.exe`). Det installerer HexGebra i din egen brukermappe, uten administratorrettigheter, og lager snarvei på skrivebordet og i Start-menyen. Etter det starter appen på et par sekunder, også uten internett. Kan Windows vise «Windows beskyttet PC-en» når du kjører installasjonsprogrammet? Velg «Mer info» og deretter «Kjør likevel».
+Det finnes ingen ferdig bygd versjon å laste ned lenger. Vil du prøve den, kan du bygge den selv (se under).
 
 ## Hva den kan
 
@@ -67,5 +66,11 @@ npm run selftest  # starter den ekte appen uten nett og kjører alle spørsmåle
 
 ## Lisens
 
-GeoGebra lastes ned ved bygging (`vendor/geogebra/`, ikke en del av dette repoet) og brukes under
-GeoGebras lisens for ikke-kommersiell bruk.
+Koden i dette repoet (sidepanelet, Electron-skallet, skriptene og testene) er åpen kildekode under
+[MIT-lisensen](LICENSE).
+
+GeoGebra er **ikke** en del av dette repoet og dekkes ikke av MIT-lisensen. `npm run fetch:ggb` laster ned
+GeoGebra Math Apps Bundle fra geogebra.org ved bygging (til `vendor/geogebra/`). Den brukes under
+[GeoGebras lisens](https://www.geogebra.org/license), som bare tillater ikke-kommersiell bruk. Bygger og
+deler du HexGebra, må det være gratis, og du må oppgi «Made with GeoGebra®» med lenke til
+[geogebra.org](https://www.geogebra.org). GeoGebra® er et varemerke som tilhører GeoGebra GmbH.
